@@ -38,10 +38,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // Cho phép trình duyệt gửi preflight
                 .requestMatchers("/api/auth/**", "/error").permitAll()  // Mở cổng Auth và luồng báo lỗi chuẩn
-
-                // Mở comment dòng dưới nếu muốn Cổng Khách Hàng xem dữ liệu công khai không cần đăng nhập:
-                // .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/suppliers/**").permitAll()
-
+                .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll() // Khách vãng lai xem tự do
+                .requestMatchers("/api/products/**").hasRole("ADMIN")            // Chỉ Admin được thêm/sửa/xóa
                 // Phân quyền theo nhóm API (Spring tự ghép tiền tố ROLE_ thành ROLE_ADMIN, ROLE_SUPPLIER)
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/supplier/**").hasAnyRole("SUPPLIER", "ADMIN")
