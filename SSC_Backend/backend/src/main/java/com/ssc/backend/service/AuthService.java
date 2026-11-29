@@ -1,7 +1,9 @@
 package com.ssc.backend.service;
 
+import java.time.Duration;
 import java.util.Set;
 
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -14,22 +16,25 @@ import com.ssc.backend.security.JwtUtil;
 @Service
 public class AuthService {
 
-    // Whitelist: Chỉ 2 vai trò này được phép tự đăng ký qua API công khai
     private static final Set<String> ALLOWED_REGISTER_ROLES = Set.of(
             "ROLE_CUSTOMER",
             "ROLE_SUPPLIER"
     );
+    private static final String BLACKLIST_PREFIX = "blacklist:";
 
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final StringRedisTemplate redisTemplate;
 
     public AuthService(AccountRepository accountRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtUtil jwtUtil) {
+                       JwtUtil jwtUtil,
+                       StringRedisTemplate redisTemplate) {
         this.accountRepository = accountRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
+        this.redisTemplate = redisTemplate;
     }
 
     public String register(AuthRequestDTO request) {
@@ -43,12 +48,10 @@ public class AuthService {
             throw new IllegalArgumentException("Tên đăng nhập đã tồn tại!");
         }
 
-        // Mặc định là ROLE_CUSTOMER nếu client không gửi role
         String role = (request.getRole() == null || request.getRole().isBlank())
                 ? "ROLE_CUSTOMER"
                 : request.getRole().trim().toUpperCase();
 
-        // Chặn bằng Whitelist: từ chối ROLE_ADMIN và mọi giá trị không hợp lệ
         if (!ALLOWED_REGISTER_ROLES.contains(role)) {
             throw new IllegalArgumentException(
                     "Vai trò không hợp lệ! Chỉ cho phép đăng ký ROLE_CUSTOMER hoặc ROLE_SUPPLIER."
@@ -80,8 +83,14 @@ public class AuthService {
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
             if (jwtUtil.validateToken(token)) {
-                // TODO (Bước 8 - Tích hợp Redis): Đẩy token này vào Blacklist trên ssc-cache
-                // với TTL bằng thời gian sống còn lại của JWT để vô hiệu hóa hoàn toàn trước hạn.
+                long remainingMillis = jwtUtil.getRemainingExpirationMillis(token);
+                if (remainingMillis > 0) {
+                    redisTemplate.opsForValue().set(
+                            BLACKLIST_PREFIX + token,
+                            "revoked",
+                            Duration.ofMillis(remainingMillis)
+                    );
+                }
             }
         }
         return "Đăng xuất thành công!";
