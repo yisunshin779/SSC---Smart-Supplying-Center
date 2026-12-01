@@ -19,17 +19,19 @@ export const getOptimalSupplier = (
 };
 
 export const placeOrder = (
-  customerId: number,
   templateId: number,
   quantity: number,
   maxLeadTime: number
 ) => {
   return axiosClient.post('/orders/place', null, {
     params: {
-      customerId,
       templateId,
       quantity,
       maxLeadTime,
     },
   });
+};
+
+export const getMyOrders = () => {
+  return axiosClient.get('/orders/my-orders');
 };

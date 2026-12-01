@@ -87,7 +87,7 @@ export default function CustomerStorefront() {
     setMessage({ type: "info", text: "Hệ thống SSC đang tìm xưởng gia công tối ưu nhất..." });
 
     try {
-      await placeOrder(1, selectedProduct.templateId, quantity, maxLeadTime);
+      await placeOrder(selectedProduct.templateId, quantity, maxLeadTime);
       setMessage({
         type: "success",
         text: "🎉 Đặt hàng thành công! Thuật toán đã chốt xưởng và bắt đầu gia công.",

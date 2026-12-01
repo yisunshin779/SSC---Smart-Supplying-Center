@@ -1,48 +1,44 @@
 package com.ssc.backend.controller;
 
-import java.util.Map;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ssc.backend.entity.Order;
 import com.ssc.backend.service.OrderService;
 
-import lombok.RequiredArgsConstructor;
-
-@CrossOrigin(origins = "http://localhost:5173")
 @RestController
 @RequestMapping("/api/orders")
-@RequiredArgsConstructor
 public class OrderController {
 
     private final OrderService orderService;
 
+    public OrderController(OrderService orderService) {
+        this.orderService = orderService;
+    }
+
     @PostMapping("/place")
     public ResponseEntity<?> placeOrder(
-            @RequestParam Integer customerId,
+            Authentication authentication,
             @RequestParam Integer templateId,
             @RequestParam Integer quantity,
-            @RequestParam(defaultValue = "30") Integer maxLeadTime) {
-        
+            @RequestParam Integer maxLeadTime) {
         try {
-            // Gọi tầng Service để thực thi giao dịch đặt hàng và trừ kho
-            Order newOrder = orderService.placeOrder(customerId, templateId, quantity, maxLeadTime);
-            
-            // Trả về mã 201 Created cùng thông tin đơn hàng đã tạo thành công
-            return ResponseEntity.status(HttpStatus.CREATED).body(newOrder);
-            
+            String username = authentication.getName();
+            return ResponseEntity.ok(
+                orderService.placeOrder(username, templateId, quantity, maxLeadTime)
+            );
         } catch (RuntimeException e) {
-            // Xử lý thống nhất các lỗi nghiệp vụ (ví dụ: không đủ tồn kho, không tìm thấy xưởng)
-            return ResponseEntity.badRequest().body(Map.of(
-                "errorCode", "ORDER_FAILED",
-                "message", e.getMessage()
-            ));
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+
+    @GetMapping("/my-orders")
+    public ResponseEntity<?> getMyOrders(Authentication authentication) {
+        String username = authentication.getName();
+        return ResponseEntity.ok(orderService.getOrdersByCustomerUsername(username));
     }
 }
