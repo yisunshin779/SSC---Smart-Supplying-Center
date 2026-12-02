@@ -42,11 +42,14 @@ const LoginPage: React.FC = () => {
           window.location.href = '/';
       }
     } catch (err: any) {
-      setError(err.response?.data || 'Sai tên đăng nhập hoặc mật khẩu!');
-    } finally {
-      setLoading(false);
-    }
-  };
+      const data = err?.response?.data;
+      const errorMessage =
+      typeof data === "string"
+        ? data
+        : data?.message || data?.error || "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.";
+        setError(errorMessage);
+      }
+    };
 
   return (
     <div style={{ maxWidth: '400px', margin: '80px auto', padding: '24px', border: '1px solid #ddd', borderRadius: '8px' }}>
