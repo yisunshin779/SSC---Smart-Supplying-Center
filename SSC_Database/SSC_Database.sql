@@ -1,3 +1,5 @@
+DROP DATABASE IF EXISTS ssc_database;
+
 CREATE DATABASE ssc_database;
 GO
 
@@ -43,3 +45,11 @@ VALUES
 (2, N'Xưởng Thiết bị ngoại vi Quảng Châu', 120000, 500, 1000, 3),
 (3, N'Nhà máy Kim loại CNC Chiết Giang', 280000, 200, 0, 10);
 GO
+
+DELETE FROM Orders;
+DELETE FROM Supplier_SKU;
+DELETE FROM Product_Template;
+
+DBCC CHECKIDENT ('Orders', RESEED, 0);
+DBCC CHECKIDENT ('Supplier_SKU', RESEED, 0);
+DBCC CHECKIDENT ('Product_Template', RESEED, 0);
