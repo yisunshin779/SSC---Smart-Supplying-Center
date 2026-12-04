@@ -22,13 +22,13 @@ public class ProductTemplate {
     @Column(name = "Template_ID")
     private Integer templateId;
 
-    @Column(name = "Template_Name")
+    @Column(name = "Template_Name", nullable = false, columnDefinition = "NVARCHAR(255)")
     private String templateName;
 
-    @Column(name = "Category")
+    @Column(name = "Category", nullable = false, columnDefinition = "NVARCHAR(100)")
     private String category;
 
-    @Column(name = "Base_Specs")
+    @Column(name = "Base_Specs", columnDefinition = "NVARCHAR(MAX)")
     private String baseSpecs;
 
     @Column(name = "Created_At", insertable = false, updatable = false)

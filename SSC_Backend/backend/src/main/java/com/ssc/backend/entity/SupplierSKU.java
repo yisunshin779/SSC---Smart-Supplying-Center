@@ -14,7 +14,7 @@ public class SupplierSKU {
     private Integer skuId;
     @Column(name = "Template_ID")
     private Integer templateId;
-    @Column(name = "Supplier_Name")
+    @Column(name = "Supplier_Name", nullable = false, columnDefinition = "NVARCHAR(255)")
     private String supplierName;
     @Column(name = "Base_Cost")
     private BigDecimal baseCost;

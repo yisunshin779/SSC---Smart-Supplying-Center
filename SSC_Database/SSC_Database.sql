@@ -46,6 +46,9 @@ VALUES
 (3, N'Nhà máy Kim loại CNC Chiết Giang', 280000, 200, 0, 10);
 GO
 
+USE ssc_database;
+GO
+
 DELETE FROM Orders;
 DELETE FROM Supplier_SKU;
 DELETE FROM Product_Template;
@@ -53,3 +56,9 @@ DELETE FROM Product_Template;
 DBCC CHECKIDENT ('Orders', RESEED, 0);
 DBCC CHECKIDENT ('Supplier_SKU', RESEED, 0);
 DBCC CHECKIDENT ('Product_Template', RESEED, 0);
+
+ALTER TABLE Product_Template ALTER COLUMN Template_Name NVARCHAR(255) NOT NULL;
+ALTER TABLE Product_Template ALTER COLUMN Category NVARCHAR(100) NOT NULL;
+ALTER TABLE Product_Template ALTER COLUMN Base_Specs NVARCHAR(MAX);
+ALTER TABLE Supplier_SKU ALTER COLUMN Supplier_Name NVARCHAR(255) NOT NULL;
+GO
