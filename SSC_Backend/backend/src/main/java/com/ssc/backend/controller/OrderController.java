@@ -1,5 +1,7 @@
 package com.ssc.backend.controller;
 
+import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -8,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ssc.backend.dto.OrderResponseDTO;
 import com.ssc.backend.service.OrderService;
 
 @RestController
@@ -37,8 +40,8 @@ public class OrderController {
     }
 
     @GetMapping("/my-orders")
-    public ResponseEntity<?> getMyOrders(Authentication authentication) {
-        String username = authentication.getName();
-        return ResponseEntity.ok(orderService.getOrdersByCustomerUsername(username));
+    public ResponseEntity<List<OrderResponseDTO>> getMyOrders(Authentication authentication) {
+        List<OrderResponseDTO> orders = orderService.getOrdersByCustomerUsername(authentication.getName());
+        return ResponseEntity.ok(orders);
     }
 }

@@ -1,21 +1,19 @@
-import axiosClient from '../api/axiosClient';
+import axios from "axios";
+
+const api = axios.create({
+  baseURL: "http://localhost:8080/api",
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("token");
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
 
 export const getAvailableProducts = () => {
-  return axiosClient.get('/products');
-};
-
-export const getOptimalSupplier = (
-  templateId: number,
-  quantity: number,
-  maxLeadTime: number
-) => {
-  return axiosClient.get('/suppliers/optimal', {
-    params: {
-      templateId,
-      requiredQuantity: quantity,
-      maxLeadTime,
-    },
-  });
+  return api.get("/products");
 };
 
 export const placeOrder = (
@@ -23,15 +21,13 @@ export const placeOrder = (
   quantity: number,
   maxLeadTime: number
 ) => {
-  return axiosClient.post('/orders/place', null, {
-    params: {
-      templateId,
-      quantity,
-      maxLeadTime,
-    },
+  return api.post("/orders/place", null, {
+    params: { templateId, quantity, maxLeadTime },
   });
 };
 
 export const getMyOrders = () => {
-  return axiosClient.get('/orders/my-orders');
+  return api.get("/orders/my-orders");
 };
+
+export default api;
