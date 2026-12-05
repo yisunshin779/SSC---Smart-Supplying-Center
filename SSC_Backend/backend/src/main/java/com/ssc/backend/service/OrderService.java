@@ -120,4 +120,87 @@ public class OrderService {
                 })
                 .collect(Collectors.toList());
     }
+
+    public List<OrderResponseDTO> getOrdersBySupplierUsername(String supplierUsername) {
+        List<SupplierSKU> supplierSkus = supplierSKURepository.findBySupplierUsername(supplierUsername);
+        if (supplierSkus.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        Map<Integer, SupplierSKU> skuMap = supplierSkus.stream()
+                .collect(Collectors.toMap(SupplierSKU::getSkuId, Function.identity()));
+
+        List<Order> orders = orderRepository.findBySkuIdIn(skuMap.keySet());
+        if (orders.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        Set<Integer> templateIds = supplierSkus.stream()
+                .map(SupplierSKU::getTemplateId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Integer, ProductTemplate> templateMap = productTemplateRepository.findAllById(templateIds).stream()
+                .collect(Collectors.toMap(ProductTemplate::getTemplateId, Function.identity()));
+
+        return orders.stream()
+                .sorted((a, b) -> Integer.compare(b.getOrderId(), a.getOrderId()))
+                .map(order -> {
+                    SupplierSKU sku = skuMap.get(order.getSkuId());
+                    ProductTemplate template = (sku != null) ? templateMap.get(sku.getTemplateId()) : null;
+
+                    return new OrderResponseDTO(
+                            order.getOrderId(),
+                            order.getSkuId(),
+                            template != null ? template.getTemplateName() : "Thiết bị #" + order.getSkuId(),
+                            template != null ? template.getCategory() : "Chưa phân loại",
+                            sku != null ? sku.getSupplierName() : "Xưởng của tôi",
+                            sku != null ? sku.getLeadTimeDays() : null,
+                            order.getQuantity(),
+                            order.getTotalCost(),
+                            order.getStatus()
+                    );
+                })
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public OrderResponseDTO completeOrder(String supplierUsername, Integer orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng #" + orderId));
+
+        SupplierSKU sku = supplierSKURepository.findById(order.getSkuId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy cấu hình SKU của đơn hàng."));
+
+        // Chặn xưởng này thao tác nhầm đơn hàng của xưởng khác
+        if (sku.getSupplierUsername() == null || !sku.getSupplierUsername().equals(supplierUsername)) {
+            throw new RuntimeException("Bạn không có quyền cập nhật đơn hàng của xưởng khác.");
+        }
+
+        if ("COMPLETED".equalsIgnoreCase(order.getStatus())) {
+            throw new RuntimeException("Đơn hàng #" + orderId + " đã hoàn tất sản xuất trước đó.");
+        }
+
+        // Cập nhật trạng thái đơn và giải phóng hàng đang sản xuất (inProductionStock)
+        order.setStatus("COMPLETED");
+        orderRepository.save(order);
+
+        int currentInProd = sku.getInProductionStock() != null ? sku.getInProductionStock() : 0;
+        sku.setInProductionStock(Math.max(0, currentInProd - order.getQuantity()));
+        supplierSKURepository.save(sku);
+
+        ProductTemplate template = productTemplateRepository.findById(sku.getTemplateId()).orElse(null);
+
+        return new OrderResponseDTO(
+                order.getOrderId(),
+                order.getSkuId(),
+                template != null ? template.getTemplateName() : "Thiết bị #" + order.getSkuId(),
+                template != null ? template.getCategory() : "Chưa phân loại",
+                sku.getSupplierName(),
+                sku.getLeadTimeDays(),
+                order.getQuantity(),
+                order.getTotalCost(),
+                order.getStatus()
+        );
+    }
 }
