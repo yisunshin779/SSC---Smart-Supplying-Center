@@ -62,3 +62,8 @@ ALTER TABLE Product_Template ALTER COLUMN Category NVARCHAR(100) NOT NULL;
 ALTER TABLE Product_Template ALTER COLUMN Base_Specs NVARCHAR(MAX);
 ALTER TABLE Supplier_SKU ALTER COLUMN Supplier_Name NVARCHAR(255) NOT NULL;
 GO
+
+UPDATE Supplier_SKU SET Supplier_Username = 'supplier_bacninh' WHERE Supplier_Name LIKE N'%Bắc Ninh%';
+UPDATE Supplier_SKU SET Supplier_Username = 'supplier_hcm'     WHERE Supplier_Name LIKE N'%Thủ Đức%';
+UPDATE Supplier_SKU SET Supplier_Username = 'supplier_danang'  WHERE Supplier_Name LIKE N'%Đà Nẵng%';
+GO

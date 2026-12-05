@@ -114,6 +114,7 @@ public class DataInitializer {
         sku.setAvailableStock(availableStock);
         sku.setInProductionStock(inProductionStock);
         sku.setLeadTimeDays(leadTimeDays);
+        sku.setSupplierUsername(supplierName.toLowerCase().replace(" ", "_"));
         return sku;
     }
 }
