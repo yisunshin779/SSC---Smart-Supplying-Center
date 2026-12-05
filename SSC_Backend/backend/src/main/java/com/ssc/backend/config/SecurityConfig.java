@@ -47,9 +47,9 @@ public class SecurityConfig {
                 // Phân quyền theo nhóm API (Spring tự ghép tiền tố ROLE_ thành ROLE_ADMIN, ROLE_SUPPLIER)
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/supplier/**").hasAnyRole("SUPPLIER", "ADMIN")
-                .anyRequest().authenticated()
                 // Phân quyền chi tiết cho các API đặt hàng của supplier và hoàn tất đơn hàng
                 .requestMatchers("/api/orders/supplier", "/api/orders/*/complete").hasRole("SUPPLIER")
+                .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
