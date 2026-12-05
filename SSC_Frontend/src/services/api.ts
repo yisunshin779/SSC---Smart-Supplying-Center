@@ -30,4 +30,12 @@ export const getMyOrders = () => {
   return api.get("/orders/my-orders");
 };
 
+export const getSupplierOrders = () => {
+  return api.get("/orders/supplier");
+};
+
+export const completeOrder = (orderId: number) => {
+  return api.put(`/orders/${orderId}/complete`);
+};
+
 export default api;
