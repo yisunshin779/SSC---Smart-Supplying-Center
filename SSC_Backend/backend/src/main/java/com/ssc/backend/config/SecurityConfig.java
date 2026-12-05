@@ -48,6 +48,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/supplier/**").hasAnyRole("SUPPLIER", "ADMIN")
                 .anyRequest().authenticated()
+                // Phân quyền chi tiết cho các API đặt hàng của supplier và hoàn tất đơn hàng
+                .requestMatchers("/api/orders/supplier", "/api/orders/*/complete").hasRole("SUPPLIER")
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
