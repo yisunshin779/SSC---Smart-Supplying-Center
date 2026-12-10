@@ -71,3 +71,28 @@ GO
 SELECT SKU_ID, Template_ID, Supplier_Name, Supplier_Username, Available_Stock, In_Production_Stock FROM Supplier_SKU;
 SELECT * FROM Orders;
 GO
+
+-- 1. Kiểm tra ánh xạ tài khoản và thông số cạnh tranh của từng xưởng
+SELECT SKU_ID, Template_ID, Supplier_Name, Supplier_Username, Base_Cost, Available_Stock, Lead_Time_Days
+FROM Supplier_SKU;
+
+-- 2. Kiểm tra đơn hàng vừa đặt đang thuộc về SKU_ID nào
+SELECT Order_ID, Customer_ID, SKU_ID, Quantity, Total_Cost, Status
+FROM Orders;
+GO
+
+UPDATE Supplier_SKU
+SET Supplier_Username = 'supplier_bacninh'
+WHERE Supplier_Name LIKE N'%Bắc Ninh%';
+
+UPDATE Supplier_SKU
+SET Supplier_Username = 'supplier_hcm'
+WHERE Supplier_Name LIKE N'%Thủ Đức%';
+
+UPDATE Supplier_SKU
+SET Supplier_Username = 'supplier_danang'
+WHERE Supplier_Name LIKE N'%Đà Nẵng%';
+
+SELECT SKU_ID, Template_ID, Supplier_Name, Supplier_Username, Base_Cost, Available_Stock
+FROM Supplier_SKU;
+GO

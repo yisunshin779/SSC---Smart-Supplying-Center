@@ -79,6 +79,11 @@ public class AdminController {
         if (request.getBaseCost() == null || request.getBaseCost().compareTo(BigDecimal.ZERO) <= 0) {
             return ResponseEntity.badRequest().body("Đơn giá gia công phải lớn hơn 0.");
         }
+        if (request.getSupplierUsername() != null && supplierSKURepository.findByTemplateIdAndSupplierUsername(
+        request.getTemplateId(), request.getSupplierUsername().trim()).isPresent()) {
+            return ResponseEntity.badRequest()
+                .body("Xưởng này đã đăng ký cấu hình cho mẫu thiết bị này rồi. Hãy dùng nút bổ sung tồn kho.");
+        }
 
         SupplierSKU sku = new SupplierSKU();
         sku.setTemplateId(request.getTemplateId());
