@@ -67,3 +67,7 @@ UPDATE Supplier_SKU SET Supplier_Username = 'supplier_bacninh' WHERE Supplier_Na
 UPDATE Supplier_SKU SET Supplier_Username = 'supplier_hcm'     WHERE Supplier_Name LIKE N'%Thủ Đức%';
 UPDATE Supplier_SKU SET Supplier_Username = 'supplier_danang'  WHERE Supplier_Name LIKE N'%Đà Nẵng%';
 GO
+
+SELECT SKU_ID, Template_ID, Supplier_Name, Supplier_Username, Available_Stock, In_Production_Stock FROM Supplier_SKU;
+SELECT * FROM Orders;
+GO

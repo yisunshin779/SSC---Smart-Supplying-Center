@@ -38,4 +38,37 @@ export const completeOrder = (orderId: number) => {
   return api.put(`/orders/${orderId}/complete`);
 };
 
+export const getAllAdminOrders = () => {
+  return api.get("/admin/orders");
+};
+
+export const getAllAdminSkus = () => {
+  return api.get("/admin/skus");
+};
+
+export const createProductTemplate = (data: {
+  templateName: string;
+  category: string;
+  baseSpecs: string;
+}) => {
+  return api.post("/admin/products", data);
+};
+
+export const createSupplierSku = (data: {
+  templateId: number;
+  supplierName: string;
+  supplierUsername: string;
+  baseCost: number;
+  availableStock: number;
+  leadTimeDays: number;
+}) => {
+  return api.post("/admin/skus", data);
+};
+
+export const restockSupplierSku = (skuId: number, addStock: number) => {
+  return api.put(`/admin/skus/${skuId}/restock`, null, {
+    params: { addStock },
+  });
+};
+
 export default api;

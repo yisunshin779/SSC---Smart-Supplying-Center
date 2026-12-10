@@ -203,4 +203,47 @@ public class OrderService {
                 order.getStatus()
         );
     }
+
+    public List<OrderResponseDTO> getAllOrders() {
+        List<Order> orders = orderRepository.findAll();
+        if (orders.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        Set<Integer> skuIds = orders.stream()
+                .map(Order::getSkuId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Integer, SupplierSKU> skuMap = supplierSKURepository.findAllById(skuIds).stream()
+                .collect(Collectors.toMap(SupplierSKU::getSkuId, Function.identity()));
+
+        Set<Integer> templateIds = skuMap.values().stream()
+                .map(SupplierSKU::getTemplateId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Integer, ProductTemplate> templateMap = productTemplateRepository.findAllById(templateIds).stream()
+                .collect(Collectors.toMap(ProductTemplate::getTemplateId, Function.identity()));
+
+        return orders.stream()
+                .sorted((a, b) -> Integer.compare(b.getOrderId(), a.getOrderId()))
+                .map(order -> {
+                    SupplierSKU sku = skuMap.get(order.getSkuId());
+                    ProductTemplate template = (sku != null) ? templateMap.get(sku.getTemplateId()) : null;
+
+                    return new OrderResponseDTO(
+                            order.getOrderId(),
+                            order.getSkuId(),
+                            template != null ? template.getTemplateName() : "Thiết bị #" + order.getSkuId(),
+                            template != null ? template.getCategory() : "Chưa phân loại",
+                            sku != null ? sku.getSupplierName() : "Xưởng không xác định",
+                            sku != null ? sku.getLeadTimeDays() : null,
+                            order.getQuantity(),
+                            order.getTotalCost(),
+                            order.getStatus()
+                    );
+                })
+                .collect(Collectors.toList());
+    }
 }
