@@ -96,3 +96,16 @@ WHERE Supplier_Name LIKE N'%Đà Nẵng%';
 SELECT SKU_ID, Template_ID, Supplier_Name, Supplier_Username, Base_Cost, Available_Stock
 FROM Supplier_SKU;
 GO
+
+SELECT o.Order_ID, o.SKU_ID, o.Quantity, o.Status, s.Supplier_Name, s.Supplier_Username
+FROM Orders o
+LEFT JOIN Supplier_SKU s ON o.SKU_ID = s.SKU_ID;
+GO
+
+UPDATE Supplier_SKU SET Supplier_Username = 'supplier_bacninh' WHERE Supplier_Name LIKE N'%Bắc Ninh%';
+UPDATE Supplier_SKU SET Supplier_Username = 'supplier_hcm'     WHERE Supplier_Name LIKE N'%Thủ Đức%';
+UPDATE Supplier_SKU SET Supplier_Username = 'supplier_danang'  WHERE Supplier_Name LIKE N'%Đà Nẵng%';
+GO
+
+SELECT SKU_ID, Supplier_Name, Supplier_Username FROM Supplier_SKU;
+GO

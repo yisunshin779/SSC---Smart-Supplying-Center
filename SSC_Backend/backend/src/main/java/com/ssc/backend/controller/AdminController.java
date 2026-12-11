@@ -19,6 +19,7 @@ import com.ssc.backend.entity.SupplierSKU;
 import com.ssc.backend.repository.ProductTemplateRepository;
 import com.ssc.backend.repository.SupplierSKURepository;
 import com.ssc.backend.service.OrderService;
+import com.ssc.backend.service.ProductService;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -26,14 +27,17 @@ public class AdminController {
 
     private final OrderService orderService;
     private final ProductTemplateRepository productTemplateRepository;
+    private final ProductService productService;
     private final SupplierSKURepository supplierSKURepository;
 
     public AdminController(
             OrderService orderService,
             ProductTemplateRepository productTemplateRepository,
+            ProductService productService,
             SupplierSKURepository supplierSKURepository) {
         this.orderService = orderService;
         this.productTemplateRepository = productTemplateRepository;
+        this.productService = productService;
         this.supplierSKURepository = supplierSKURepository;
     }
 
@@ -64,7 +68,7 @@ public class AdminController {
         template.setCategory(request.getCategory().trim());
         template.setBaseSpecs(request.getBaseSpecs() != null ? request.getBaseSpecs().trim() : "");
 
-        return ResponseEntity.ok(productTemplateRepository.save(template));
+        return ResponseEntity.ok(productService.createProduct(template));
     }
 
     // 4. Đăng ký thêm cấu hình xưởng gia công (SupplierSKU)

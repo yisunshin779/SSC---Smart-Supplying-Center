@@ -25,8 +25,9 @@ public class DataInitializer {
             SupplierSKURepository supplierSKURepository,
             PasswordEncoder passwordEncoder) {
         return args -> {
-            // 1. Khởi tạo tài khoản Admin & các tài khoản Nhà cung ứng (ROLE_SUPPLIER)
+            // 1. Khởi tạo tài khoản Admin, Khách hàng mẫu & 3 Nhà cung ứng
             createAccountIfNotExists(accountRepository, passwordEncoder, "admin_ssc", "Admin@2026", "ROLE_ADMIN");
+            createAccountIfNotExists(accountRepository, passwordEncoder, "customer_01", "Customer@123", "ROLE_CUSTOMER");
             createAccountIfNotExists(accountRepository, passwordEncoder, "supplier_bacninh", "Supplier@123", "ROLE_SUPPLIER");
             createAccountIfNotExists(accountRepository, passwordEncoder, "supplier_hcm", "Supplier@123", "ROLE_SUPPLIER");
             createAccountIfNotExists(accountRepository, passwordEncoder, "supplier_danang", "Supplier@123", "ROLE_SUPPLIER");
@@ -56,26 +57,26 @@ public class DataInitializer {
                 templates = productTemplateRepository.findAll();
             }
 
-            // 3. Khởi tạo 4 cấu hình năng lực xưởng khớp 100% với entity SupplierSKU
+            // 3. Khởi tạo 4 cấu hình năng lực xưởng với Supplier_Username chuẩn
             if (supplierSKURepository.count() == 0 && templates.size() >= 3) {
                 Integer workstationId = templates.get(0).getTemplateId();
                 Integer monitorId = templates.get(1).getTemplateId();
                 Integer iotId = templates.get(2).getTemplateId();
 
                 SupplierSKU sku1 = buildSku(
-                        workstationId, "Xưởng CNC Bắc Ninh",
+                        workstationId, "Xưởng CNC Bắc Ninh", "supplier_bacninh",
                         new BigDecimal("18500000"), 100, 0, 12
                 );
                 SupplierSKU sku2 = buildSku(
-                        workstationId, "Tổ hợp Điện tử Thủ Đức",
+                        workstationId, "Tổ hợp Điện tử Thủ Đức", "supplier_hcm",
                         new BigDecimal("21000000"), 40, 0, 4
                 );
                 SupplierSKU sku3 = buildSku(
-                        monitorId, "Tổ hợp Điện tử Thủ Đức",
+                        monitorId, "Tổ hợp Điện tử Thủ Đức", "supplier_hcm",
                         new BigDecimal("6200000"), 60, 0, 5
                 );
                 SupplierSKU sku4 = buildSku(
-                        iotId, "Xưởng Mạch nhúng Đà Nẵng",
+                        iotId, "Xưởng Mạch nhúng Đà Nẵng", "supplier_danang",
                         new BigDecimal("1450000"), 8, 2, 3
                 );
 
@@ -103,6 +104,7 @@ public class DataInitializer {
     private SupplierSKU buildSku(
             Integer templateId,
             String supplierName,
+            String supplierUsername,
             BigDecimal baseCost,
             Integer availableStock,
             Integer inProductionStock,
@@ -110,11 +112,11 @@ public class DataInitializer {
         SupplierSKU sku = new SupplierSKU();
         sku.setTemplateId(templateId);
         sku.setSupplierName(supplierName);
+        sku.setSupplierUsername(supplierUsername);
         sku.setBaseCost(baseCost);
         sku.setAvailableStock(availableStock);
         sku.setInProductionStock(inProductionStock);
         sku.setLeadTimeDays(leadTimeDays);
-        sku.setSupplierUsername(supplierName.toLowerCase().replace(" ", "_"));
         return sku;
     }
 }
