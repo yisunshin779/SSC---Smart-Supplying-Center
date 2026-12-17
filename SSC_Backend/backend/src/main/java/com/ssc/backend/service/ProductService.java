@@ -29,4 +29,17 @@ public class ProductService {
         System.out.println(">>> [CACHE EVICT] Xóa cache danh mục thiết bị để đồng bộ dữ liệu mới!");
         return productTemplateRepository.save(template);
     }
+
+    public List<ProductTemplate> filterProducts(List<ProductTemplate> all, String q, String category) {
+        String keyword = (q == null) ? "" : q.trim().toLowerCase();
+        String cat = (category == null) ? "" : category.trim().toLowerCase();
+
+        return all.stream()
+            .filter(p -> cat.isEmpty() || "all".equals(cat)
+                    || (p.getCategory() != null && p.getCategory().toLowerCase().equals(cat)))
+            .filter(p -> keyword.isEmpty()
+                    || (p.getTemplateName() != null && p.getTemplateName().toLowerCase().contains(keyword))
+                    || (p.getBaseSpecs() != null && p.getBaseSpecs().toLowerCase().contains(keyword)))
+            .toList();
+    }
 }
