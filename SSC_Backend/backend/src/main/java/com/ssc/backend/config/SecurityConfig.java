@@ -36,20 +36,28 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())    // Tắt CSRF vì dùng JWT Stateless
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // Cho phép trình duyệt gửi preflight
-                .requestMatchers("/api/auth/**", "/error").permitAll()  // Mở cổng Auth và luồng báo lỗi chuẩn
-                .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll() // Khách vãng lai xem tự do
-                .requestMatchers("/api/products/**").hasRole("ADMIN")            // Chỉ Admin được thêm/sửa/xóa
-                // Phân quyền chặt cho luồng Đặt hàng
-                .requestMatchers(HttpMethod.POST, "/api/orders/place").hasRole("CUSTOMER")
-                .requestMatchers(HttpMethod.GET, "/api/orders/my-orders").hasRole("CUSTOMER")
-                .requestMatchers("/api/orders/supplier/**").hasAnyRole("SUPPLIER", "ADMIN")
-                // Phân quyền theo nhóm API (Spring tự ghép tiền tố ROLE_ thành ROLE_ADMIN, ROLE_SUPPLIER)
-                .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                .requestMatchers("/api/supplier/**").hasAnyRole("SUPPLIER", "ADMIN")
-                // Phân quyền chi tiết cho các API đặt hàng của supplier và hoàn tất đơn hàng
-                .requestMatchers("/api/orders/supplier", "/api/orders/*/complete").hasRole("SUPPLIER")
-                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                 // 1. CORS preflight, Auth và luồng báo lỗi chuẩn
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/api/auth/**", "/error").permitAll()
+
+                // 2. Danh mục sản phẩm & lọc (đọc công khai từ Redis Cache; ghi chỉ Admin)
+                .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**").permitAll()
+                .requestMatchers("/api/products", "/api/products/**").hasRole("ADMIN")
+
+                // 3. Giỏ hàng tạm trên Redis (chỉ Khách hàng)
+                .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
+
+                // 4. Luồng Đơn hàng & Vòng đời Order_Items (đặt rule cụ thể lên trên)
+                .requestMatchers(HttpMethod.POST, "/api/orders/preview").hasRole("CUSTOMER")
+                .requestMatchers(HttpMethod.PUT, "/api/orders/items/*/cancel").hasRole("CUSTOMER")
+                .requestMatchers("/api/orders/supplier", "/api/orders/supplier/**").hasRole("SUPPLIER")
+                .requestMatchers(HttpMethod.POST, "/api/orders").hasRole("CUSTOMER")
+                .requestMatchers(HttpMethod.GET, "/api/orders/my").hasRole("CUSTOMER")
+
+                // 5. Các nhóm API riêng của Nhà cung ứng và Quản trị
+                .requestMatchers("/api/supplier", "/api/supplier/**").hasAnyRole("SUPPLIER", "ADMIN")
+                .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
+
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

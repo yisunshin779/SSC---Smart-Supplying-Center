@@ -8,11 +8,12 @@ import java.util.Map;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssc.backend.dto.CartItemDTO;
 import com.ssc.backend.dto.QuotePreviewDTO;
 import com.ssc.backend.dto.QuoteRequestDTO;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class CartService {
@@ -21,15 +22,15 @@ public class CartService {
     private static final Duration CART_TTL = Duration.ofHours(24);
 
     private final StringRedisTemplate redisTemplate;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final SupplierSelectionService supplierSelectionService;
 
     public CartService(
             StringRedisTemplate redisTemplate,
-            ObjectMapper objectMapper,
+            JsonMapper jsonMapper,
             SupplierSelectionService supplierSelectionService) {
         this.redisTemplate = redisTemplate;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.supplierSelectionService = supplierSelectionService;
     }
 
@@ -43,7 +44,6 @@ public class CartService {
     }
 
     public CartItemDTO addItem(String username, QuoteRequestDTO req) {
-        // Kiểm tra trước để tránh NullPointerException hoặc cộng dồn số âm
         supplierSelectionService.validateQuoteInput(
                 req.getTemplateId(), req.getQuantity(), req.getMaxLeadTimeDays()
         );
@@ -57,7 +57,6 @@ public class CartService {
             newQty += deserialize(existing.toString()).getQuantity();
         }
 
-        // Preview chỉ đọc với tổng số lượng sau cộng dồn để báo lỗi sớm nếu vượt tồn kho
         QuotePreviewDTO preview = supplierSelectionService.previewBestSku(
                 req.getTemplateId(), newQty, req.getMaxLeadTimeDays()
         );
@@ -78,16 +77,16 @@ public class CartService {
 
     private String serialize(CartItemDTO dto) {
         try {
-            return objectMapper.writeValueAsString(dto);
-        } catch (JsonProcessingException e) {
+            return jsonMapper.writeValueAsString(dto);
+        } catch (JacksonException e) {
             throw new IllegalStateException("Lỗi mã hóa giỏ hàng.", e);
         }
     }
 
     private CartItemDTO deserialize(String json) {
         try {
-            return objectMapper.readValue(json, CartItemDTO.class);
-        } catch (JsonProcessingException e) {
+            return jsonMapper.readValue(json, CartItemDTO.class);
+        } catch (JacksonException e) {
             throw new IllegalStateException("Lỗi đọc dữ liệu giỏ hàng.", e);
         }
     }

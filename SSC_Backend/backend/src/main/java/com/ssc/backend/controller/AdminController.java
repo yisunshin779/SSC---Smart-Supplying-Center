@@ -3,7 +3,9 @@ package com.ssc.backend.controller;
 import java.math.BigDecimal;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,7 +14,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.ssc.backend.dto.OrderItemResponseDTO;
 import com.ssc.backend.dto.OrderResponseDTO;
 import com.ssc.backend.entity.ProductTemplate;
 import com.ssc.backend.entity.SupplierSKU;
@@ -41,19 +45,25 @@ public class AdminController {
         this.supplierSKURepository = supplierSKURepository;
     }
 
-    // 1. Giám sát toàn bộ đơn hàng trên hệ thống
+    // 1. Giám sát toàn bộ đơn hàng trên hệ thống (kèm danh sách Order_Items con)
     @GetMapping("/orders")
     public ResponseEntity<List<OrderResponseDTO>> getAllOrders() {
-        return ResponseEntity.ok(orderService.getAllOrders());
+        return ResponseEntity.ok(orderService.getAllOrdersForAdmin());
     }
 
-    // 2. Giám sát toàn bộ năng lực & tồn kho của các xưởng
+    // 2. Hủy khẩn cấp mục hàng (PENDING hoặc IN_PRODUCTION) kèm hoàn kho
+    @PutMapping("/orders/items/{itemId}/cancel")
+    public ResponseEntity<OrderItemResponseDTO> cancelOrderItem(@PathVariable Integer itemId) {
+        return ResponseEntity.ok(orderService.cancelItemByAdmin(itemId));
+    }
+
+    // 3. Giám sát toàn bộ năng lực & tồn kho của các xưởng
     @GetMapping("/skus")
     public ResponseEntity<List<SupplierSKU>> getAllSkus() {
         return ResponseEntity.ok(supplierSKURepository.findAll());
     }
 
-    // 3. Tạo mới mẫu thiết bị điện tử (ProductTemplate)
+    // 4. Tạo mới mẫu thiết bị điện tử (ProductTemplate) và xóa cache Redis
     @PostMapping("/products")
     public ResponseEntity<?> createProductTemplate(@RequestBody ProductTemplate request) {
         if (request.getTemplateName() == null || request.getTemplateName().trim().isEmpty()) {
@@ -71,7 +81,7 @@ public class AdminController {
         return ResponseEntity.ok(productService.createProduct(template));
     }
 
-    // 4. Đăng ký thêm cấu hình xưởng gia công (SupplierSKU)
+    // 5. Đăng ký thêm cấu hình xưởng gia công (SupplierSKU)
     @PostMapping("/skus")
     public ResponseEntity<?> createSupplierSku(@RequestBody SupplierSKU request) {
         if (request.getTemplateId() == null || !productTemplateRepository.existsById(request.getTemplateId())) {
@@ -83,16 +93,23 @@ public class AdminController {
         if (request.getBaseCost() == null || request.getBaseCost().compareTo(BigDecimal.ZERO) <= 0) {
             return ResponseEntity.badRequest().body("Đơn giá gia công phải lớn hơn 0.");
         }
-        if (request.getSupplierUsername() != null && supplierSKURepository.findByTemplateIdAndSupplierUsername(
-        request.getTemplateId(), request.getSupplierUsername().trim()).isPresent()) {
+
+        String normalizedUsername = (request.getSupplierUsername() != null
+                && !request.getSupplierUsername().trim().isEmpty())
+                        ? request.getSupplierUsername().trim()
+                        : null;
+
+        if (normalizedUsername != null && supplierSKURepository
+                .findByTemplateIdAndSupplierUsername(request.getTemplateId(), normalizedUsername)
+                .isPresent()) {
             return ResponseEntity.badRequest()
-                .body("Xưởng này đã đăng ký cấu hình cho mẫu thiết bị này rồi. Hãy dùng nút bổ sung tồn kho.");
+                    .body("Xưởng này đã đăng ký cấu hình cho mẫu thiết bị này rồi. Hãy dùng nút bổ sung tồn kho.");
         }
 
         SupplierSKU sku = new SupplierSKU();
         sku.setTemplateId(request.getTemplateId());
         sku.setSupplierName(request.getSupplierName().trim());
-        sku.setSupplierUsername(request.getSupplierUsername() != null ? request.getSupplierUsername().trim() : null);
+        sku.setSupplierUsername(normalizedUsername);
         sku.setBaseCost(request.getBaseCost());
         sku.setAvailableStock(request.getAvailableStock() != null ? Math.max(0, request.getAvailableStock()) : 0);
         sku.setInProductionStock(0);
@@ -101,8 +118,9 @@ public class AdminController {
         return ResponseEntity.ok(supplierSKURepository.save(sku));
     }
 
-    // 5. Nhập bổ sung tồn kho khả dụng cho xưởng
+    // 6. Nhập bổ sung tồn kho khả dụng cho xưởng (có khóa dòng chống mất cập nhật)
     @PutMapping("/skus/{skuId}/restock")
+    @Transactional
     public ResponseEntity<?> restockSku(
             @PathVariable Integer skuId,
             @RequestParam Integer addStock) {
@@ -110,8 +128,11 @@ public class AdminController {
             return ResponseEntity.badRequest().body("Số lượng nhập bổ sung phải lớn hơn 0.");
         }
 
-        SupplierSKU sku = supplierSKURepository.findById(skuId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy cấu hình SKU #" + skuId));
+        SupplierSKU sku = supplierSKURepository.findByIdForUpdate(skuId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Không tìm thấy cấu hình SKU #" + skuId + "."
+                ));
 
         int currentStock = sku.getAvailableStock() != null ? sku.getAvailableStock() : 0;
         sku.setAvailableStock(currentStock + addStock);
