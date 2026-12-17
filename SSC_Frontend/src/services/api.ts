@@ -1,4 +1,13 @@
 import axios from "axios";
+import type {
+  CartItemDTO,
+  OrderItemResponseDTO,
+  OrderResponseDTO,
+  ProductTemplate,
+  QuotePreviewDTO,
+  QuoteRequestDTO,
+  SupplierSKU,
+} from "../types/ssc";
 
 const api = axios.create({
   baseURL: "http://localhost:8080/api",
@@ -12,38 +21,112 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export const getAvailableProducts = () => {
-  return api.get("/products");
+// Đọc thông báo lỗi từ cả chuỗi thuần (AdminController) lẫn JSON { message } (ResponseStatusException)
+export const getApiErrorMessage = (
+  err: unknown,
+  fallback = "Đã xảy ra lỗi, vui lòng thử lại."
+): string => {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data;
+    if (typeof data === "string" && data.trim()) {
+      return data;
+    }
+    if (data && typeof data === "object") {
+      const payload = data as { message?: unknown; error?: unknown };
+      if (typeof payload.message === "string" && payload.message.trim()) {
+        return payload.message;
+      }
+      if (typeof payload.error === "string" && payload.error.trim()) {
+        return payload.error;
+      }
+    }
+    if (err.message) {
+      return err.message;
+    }
+  }
+  return fallback;
 };
 
-export const placeOrder = (
-  templateId: number,
-  quantity: number,
-  maxLeadTime: number
-) => {
-  return api.post("/orders/place", null, {
-    params: { templateId, quantity, maxLeadTime },
-  });
+// --- 1. Danh mục thiết bị & lọc (Redis Cache) ---
+export const getAvailableProducts = (q?: string, category?: string) => {
+  const params: Record<string, string> = {};
+  if (q && q.trim()) params.q = q.trim();
+  if (category && category.trim() && category.toLowerCase() !== "all") {
+    params.category = category.trim();
+  }
+  return api.get<ProductTemplate[]>("/products", { params });
+};
+
+export const getProductCategories = () => {
+  return api.get<string[]>("/products/categories");
+};
+
+// --- 2. Xem trước báo giá & Giỏ hàng tạm trên Redis (ROLE_CUSTOMER) ---
+export const previewOrder = (data: QuoteRequestDTO) => {
+  return api.post<QuotePreviewDTO>("/orders/preview", data);
+};
+
+export const getCart = () => {
+  return api.get<CartItemDTO[]>("/cart");
+};
+
+export const addCartItem = (data: QuoteRequestDTO) => {
+  return api.post<CartItemDTO>("/cart/items", data);
+};
+
+export const removeCartItem = (itemKey: string) => {
+  return api.delete<void>(`/cart/items/${encodeURIComponent(itemKey)}`);
+};
+
+export const clearCart = () => {
+  return api.delete<void>("/cart");
+};
+
+export const checkoutCart = () => {
+  return api.post<OrderResponseDTO>("/cart/checkout");
+};
+
+// --- 3. Đơn hàng & Vòng đời Order_Items ---
+export const placeOrder = (data: QuoteRequestDTO) => {
+  return api.post<OrderResponseDTO>("/orders", data);
 };
 
 export const getMyOrders = () => {
-  return api.get("/orders/my-orders");
+  return api.get<OrderResponseDTO[]>("/orders/my");
 };
 
+export const cancelCustomerOrderItem = (itemId: number) => {
+  return api.put<OrderItemResponseDTO>(`/orders/items/${itemId}/cancel`);
+};
+
+// Nhà cung ứng (ROLE_SUPPLIER)
 export const getSupplierOrders = () => {
-  return api.get("/orders/supplier");
+  return api.get<OrderItemResponseDTO[]>("/orders/supplier");
 };
 
-export const completeOrder = (orderId: number) => {
-  return api.put(`/orders/${orderId}/complete`);
+export const startSupplierOrderItem = (itemId: number) => {
+  return api.put<OrderItemResponseDTO>(`/orders/supplier/items/${itemId}/start`);
 };
 
+export const completeSupplierOrderItem = (itemId: number) => {
+  return api.put<OrderItemResponseDTO>(`/orders/supplier/items/${itemId}/complete`);
+};
+
+export const rejectSupplierOrderItem = (itemId: number) => {
+  return api.put<OrderItemResponseDTO>(`/orders/supplier/items/${itemId}/reject`);
+};
+
+// --- 4. Quản trị (ROLE_ADMIN) ---
 export const getAllAdminOrders = () => {
-  return api.get("/admin/orders");
+  return api.get<OrderResponseDTO[]>("/admin/orders");
+};
+
+export const cancelAdminOrderItem = (itemId: number) => {
+  return api.put<OrderItemResponseDTO>(`/admin/orders/items/${itemId}/cancel`);
 };
 
 export const getAllAdminSkus = () => {
-  return api.get("/admin/skus");
+  return api.get<SupplierSKU[]>("/admin/skus");
 };
 
 export const createProductTemplate = (data: {
@@ -51,22 +134,22 @@ export const createProductTemplate = (data: {
   category: string;
   baseSpecs: string;
 }) => {
-  return api.post("/admin/products", data);
+  return api.post<ProductTemplate>("/admin/products", data);
 };
 
 export const createSupplierSku = (data: {
   templateId: number;
   supplierName: string;
-  supplierUsername: string;
+  supplierUsername?: string | null;
   baseCost: number;
   availableStock: number;
   leadTimeDays: number;
 }) => {
-  return api.post("/admin/skus", data);
+  return api.post<SupplierSKU>("/admin/skus", data);
 };
 
 export const restockSupplierSku = (skuId: number, addStock: number) => {
-  return api.put(`/admin/skus/${skuId}/restock`, null, {
+  return api.put<SupplierSKU>(`/admin/skus/${skuId}/restock`, null, {
     params: { addStock },
   });
 };

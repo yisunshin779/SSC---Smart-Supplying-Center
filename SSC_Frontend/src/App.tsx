@@ -84,9 +84,9 @@ function AppContent() {
 
           <NavLink to="/supplier" className={navLinkClass("text-orange-400")}>
             🏭 Nhà cung ứng
-            {role !== "ROLE_SUPPLIER" && role !== "ROLE_ADMIN" && (
-              <span className="text-xs opacity-60">🔒</span>
-            )}
+            {role !== "ROLE_SUPPLIER" && (
+                <span className="text-xs opacity-60">🔒</span>
+           )}
           </NavLink>
         </div>
 
@@ -159,11 +159,11 @@ function AppContent() {
             }
           />
 
-          {/* Cho phép ROLE_SUPPLIER và ROLE_ADMIN */}
+          {/* Cho phép ROLE_SUPPLIER */}
           <Route
             path="/supplier"
             element={
-              <ProtectedRoute allowedRoles={["ROLE_SUPPLIER", "ROLE_ADMIN"]}>
+              <ProtectedRoute allowedRoles={["ROLE_SUPPLIER"]}>
                 <SupplierDashboard />
               </ProtectedRoute>
             }
