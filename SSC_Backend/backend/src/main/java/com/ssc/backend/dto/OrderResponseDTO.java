@@ -1,22 +1,18 @@
 package com.ssc.backend.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
 
-import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
 @Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class OrderResponseDTO {
     private Integer orderId;
-    private Integer skuId;
-    private String templateName;
-    private String category;
-    private String supplierName;
-    private Integer leadTimeDays;
-    private Integer quantity;
+    private Integer customerId;
+    private String customerUsername;
     private BigDecimal totalCost;
     private String status;
+    private LocalDateTime createdAt;
+    private List<OrderItemResponseDTO> items;
 }
