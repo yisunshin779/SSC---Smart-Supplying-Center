@@ -1,33 +1,50 @@
 package com.ssc.backend.entity;
-import jakarta.persistence.*;
-import lombok.Data;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import lombok.Data;
 
 @Entity
 @Table(name = "Orders")
 @Data
 public class Order {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "Order_ID")
     private Integer orderId;
 
-    @Column(name = "Customer_ID")
-    private Integer customerId; // Tạm fix cứng khi chưa có module User
+    // Đổi thành String nếu cột Orders.Customer_ID trong SQL Server là NVARCHAR(100)
+    @Column(name = "Customer_ID", nullable = false)
+    private Integer customerId;
 
-    @Column(name = "SKU_ID")
-    private Integer skuId; // Khóa ngoại chốt xưởng nào gia công
-
-    @Column(name = "Quantity")
-    private Integer quantity;
-
-    @Column(name = "Total_Cost")
+    @Column(name = "Total_Cost", nullable = false, precision = 18, scale = 2)
     private BigDecimal totalCost;
 
-    @Column(name = "Status")
-    private String status; // PENDING, IN_PRODUCTION, SHIPPED
+    @Column(name = "Status", nullable = false, length = 30)
+    private String status;
 
-    @Column(name = "Created_At", insertable = false, updatable = false)
+    @Column(name = "Created_At", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @PrePersist
+    public void prePersist() {
+        if (this.totalCost == null) {
+            this.totalCost = BigDecimal.ZERO;
+        }
+        if (this.status == null) {
+            this.status = "PENDING";
+        }
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
+    }
 }

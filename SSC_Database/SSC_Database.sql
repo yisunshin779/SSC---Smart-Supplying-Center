@@ -109,3 +109,38 @@ GO
 
 SELECT SKU_ID, Supplier_Name, Supplier_Username FROM Supplier_SKU;
 GO
+
+USE ssc_database;
+GO
+
+IF OBJECT_ID('dbo.Order_Items', 'U') IS NOT NULL DROP TABLE dbo.Order_Items;
+IF OBJECT_ID('dbo.Orders', 'U') IS NOT NULL DROP TABLE dbo.Orders;
+GO
+
+CREATE TABLE Orders (
+    Order_ID    INT IDENTITY(1,1) PRIMARY KEY,
+    Customer_ID INT NOT NULL, -- Đổi thành NVARCHAR(100) nếu Order.java đang lưu username
+    Total_Cost  DECIMAL(18,2) NOT NULL DEFAULT 0,
+    Status      VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+    Created_At  DATETIME2 NOT NULL DEFAULT GETDATE()
+);
+
+CREATE TABLE Order_Items (
+    Item_ID            INT IDENTITY(1,1) PRIMARY KEY,
+    Order_ID           INT NOT NULL,
+    SKU_ID             INT NOT NULL,
+    Template_ID        INT NOT NULL,
+    Quantity           INT NOT NULL CHECK (Quantity > 0),
+    Max_Lead_Time_Days INT NOT NULL CHECK (Max_Lead_Time_Days > 0),
+    Unit_Cost          DECIMAL(18,2) NOT NULL,
+    Subtotal           DECIMAL(18,2) NOT NULL,
+    Item_Status        VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+    Updated_At         DATETIME2 NOT NULL DEFAULT GETDATE(),
+    CONSTRAINT FK_OrderItems_Orders   FOREIGN KEY (Order_ID)    REFERENCES Orders(Order_ID),
+    CONSTRAINT FK_OrderItems_SKU      FOREIGN KEY (SKU_ID)      REFERENCES Supplier_SKU(SKU_ID),
+    CONSTRAINT FK_OrderItems_Template FOREIGN KEY (Template_ID) REFERENCES Product_Template(Template_ID)
+);
+
+CREATE INDEX IX_OrderItems_OrderId ON Order_Items(Order_ID);
+CREATE INDEX IX_OrderItems_SkuId   ON Order_Items(SKU_ID);
+GO

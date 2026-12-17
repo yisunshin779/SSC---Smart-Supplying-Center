@@ -1,6 +1,5 @@
 package com.ssc.backend.repository;
 
-import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -8,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import com.ssc.backend.entity.Order;
 
 public interface OrderRepository extends JpaRepository<Order, Integer> {
-    List<Order> findByCustomerId(Integer customerId);
-    List<Order> findBySkuIdIn(Collection<Integer> skuIds);
+    // Đổi tham số thành String nếu Order.customerId là String
+    List<Order> findByCustomerIdOrderByCreatedAtDesc(Integer customerId);
+    List<Order> findAllByOrderByCreatedAtDesc();
 }
