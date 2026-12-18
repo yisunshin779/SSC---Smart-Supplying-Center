@@ -1,14 +1,19 @@
 package com.ssc.backend.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.ssc.backend.dto.QuoteAllocationDTO;
 import com.ssc.backend.dto.QuotePreviewDTO;
 import com.ssc.backend.entity.ProductTemplate;
 import com.ssc.backend.entity.SupplierSKU;
@@ -17,6 +22,8 @@ import com.ssc.backend.repository.SupplierSKURepository;
 
 @Service
 public class SupplierSelectionService {
+
+    public record SkuAllocation(SupplierSKU sku, int allocatedQuantity) {}
 
     private final ProductTemplateRepository productTemplateRepository;
     private final SupplierSKURepository supplierSKURepository;
@@ -46,41 +53,84 @@ public class SupplierSelectionService {
 
         ProductTemplate template = findTemplate(templateId);
         List<SupplierSKU> candidates = supplierSKURepository.findByTemplateIdOrderByBaseCostAsc(templateId);
-        SupplierSKU best = pickBestSku(candidates, quantity, maxLeadTimeDays, template.getTemplateName());
+        List<SkuAllocation> chosen = computeAllocations(
+                candidates, quantity, maxLeadTimeDays, template.getTemplateName()
+        );
 
-        BigDecimal unitCost = best.getBaseCost();
-        BigDecimal totalCost = unitCost.multiply(BigDecimal.valueOf(quantity));
+        long totalEligibleStock = candidates.stream()
+                .filter(s -> isEligible(s, maxLeadTimeDays))
+                .mapToLong(s -> safeInt(s.getAvailableStock()))
+                .sum();
+
+        List<QuoteAllocationDTO> allocationDtos = new ArrayList<>();
+        BigDecimal totalCost = BigDecimal.ZERO;
+        int maxUsedLeadTime = 0;
+
+        for (SkuAllocation alloc : chosen) {
+            SupplierSKU sku = alloc.sku();
+            int allocatedQty = alloc.allocatedQuantity();
+            BigDecimal unitCost = sku.getBaseCost();
+            BigDecimal subtotal = unitCost.multiply(BigDecimal.valueOf(allocatedQty));
+
+            QuoteAllocationDTO item = new QuoteAllocationDTO();
+            item.setSkuId(sku.getSkuId());
+            item.setSupplierName(sku.getSupplierName());
+            item.setAllocatedQuantity(allocatedQty);
+            item.setLeadTimeDays(sku.getLeadTimeDays());
+            item.setAvailableStock(safeInt(sku.getAvailableStock()));
+            item.setUnitCost(unitCost);
+            item.setSubtotal(subtotal);
+
+            allocationDtos.add(item);
+            totalCost = totalCost.add(subtotal);
+            maxUsedLeadTime = Math.max(maxUsedLeadTime, sku.getLeadTimeDays());
+        }
+
+        BigDecimal averageUnitCost = totalCost.divide(
+                BigDecimal.valueOf(quantity), 2, RoundingMode.HALF_UP
+        );
 
         QuotePreviewDTO preview = new QuotePreviewDTO();
         preview.setTemplateId(template.getTemplateId());
         preview.setTemplateName(template.getTemplateName());
         preview.setCategory(template.getCategory());
-        preview.setSkuId(best.getSkuId());
-        preview.setSupplierName(best.getSupplierName());
         preview.setQuantity(quantity);
         preview.setMaxLeadTimeDays(maxLeadTimeDays);
-        preview.setLeadTimeDays(best.getLeadTimeDays());
-        preview.setAvailableStock(safeInt(best.getAvailableStock()));
-        preview.setUnitCost(unitCost);
+        preview.setSplit(allocationDtos.size() > 1);
+        preview.setEstimatedLeadTimeDays(maxUsedLeadTime);
+        preview.setTotalAvailableStock((int) Math.min(totalEligibleStock, Integer.MAX_VALUE));
+        preview.setAverageUnitCost(averageUnitCost);
         preview.setTotalCost(totalCost);
+        preview.setAllocations(allocationDtos);
         return preview;
     }
 
     @Transactional
-    public SupplierSKU selectAndReserveBestSku(Integer templateId, Integer quantity, Integer maxLeadTimeDays) {
+    public List<SkuAllocation> selectAndReserveBestSkus(
+            Integer templateId,
+            Integer quantity,
+            Integer maxLeadTimeDays) {
         validateQuoteInput(templateId, quantity, maxLeadTimeDays);
 
         ProductTemplate template = findTemplate(templateId);
+        // Khóa toàn bộ SKU của mẫu thiết bị theo thứ tự baseCost tăng dần
         List<SupplierSKU> candidates = supplierSKURepository.findByTemplateIdForUpdate(templateId);
-        SupplierSKU best = pickBestSku(candidates, quantity, maxLeadTimeDays, template.getTemplateName());
+        List<SkuAllocation> chosen = computeAllocations(
+                candidates, quantity, maxLeadTimeDays, template.getTemplateName()
+        );
 
-        int available = safeInt(best.getAvailableStock());
-        int inProduction = safeInt(best.getInProductionStock());
+        List<SupplierSKU> updatedSkus = new ArrayList<>();
+        for (SkuAllocation alloc : chosen) {
+            SupplierSKU sku = alloc.sku();
+            int qty = alloc.allocatedQuantity();
+            sku.setAvailableStock(safeInt(sku.getAvailableStock()) - qty);
+            sku.setInProductionStock(safeInt(sku.getInProductionStock()) + qty);
+            updatedSkus.add(sku);
+        }
 
-        best.setAvailableStock(available - quantity);
-        best.setInProductionStock(inProduction + quantity);
-        // saveAndFlush để mục tiếp theo cùng templateId trong giỏ thấy ngay tồn kho đã trừ
-        return supplierSKURepository.saveAndFlush(best);
+        // saveAllAndFlush để mục hàng kế tiếp cùng templateId trong giỏ thấy ngay tồn kho đã trừ
+        supplierSKURepository.saveAllAndFlush(updatedSkus);
+        return chosen;
     }
 
     private ProductTemplate findTemplate(Integer templateId) {
@@ -91,7 +141,7 @@ public class SupplierSelectionService {
                 ));
     }
 
-    private SupplierSKU pickBestSku(
+    private List<SkuAllocation> computeAllocations(
             List<SupplierSKU> candidates,
             int quantity,
             int maxLeadTimeDays,
@@ -103,55 +153,91 @@ public class SupplierSelectionService {
             );
         }
 
-        return candidates.stream()
-                .filter(s -> s.getBaseCost() != null && s.getLeadTimeDays() != null)
-                .filter(s -> safeInt(s.getAvailableStock()) >= quantity)
-                .filter(s -> s.getLeadTimeDays() <= maxLeadTimeDays)
-                .min(Comparator.comparing(SupplierSKU::getBaseCost)
+        List<SupplierSKU> eligible = candidates.stream()
+                .filter(s -> isEligible(s, maxLeadTimeDays))
+                .sorted(Comparator.comparing(SupplierSKU::getBaseCost)
                         .thenComparing(SupplierSKU::getLeadTimeDays)
                         .thenComparing(SupplierSKU::getSkuId))
-                .orElseThrow(() -> buildNoMatchException(candidates, quantity, maxLeadTimeDays, templateName));
-    }
+                .toList();
 
-    private ResponseStatusException buildNoMatchException(
-            List<SupplierSKU> candidates,
-            int quantity,
-            int maxLeadTimeDays,
-            String templateName) {
-        boolean anyEnoughStock = candidates.stream()
-                .anyMatch(s -> safeInt(s.getAvailableStock()) >= quantity);
-        boolean anyFastEnough = candidates.stream()
-                .anyMatch(s -> s.getLeadTimeDays() != null && s.getLeadTimeDays() <= maxLeadTimeDays);
+        if (eligible.isEmpty()) {
+            throw buildNoEligibleException(candidates, maxLeadTimeDays, templateName);
+        }
 
-        if (!anyEnoughStock) {
-            int maxStock = candidates.stream()
-                    .mapToInt(s -> safeInt(s.getAvailableStock()))
-                    .max()
-                    .orElse(0);
-            return new ResponseStatusException(
+        // 1. Ưu tiên 1 xưởng duy nhất rẻ nhất nếu đủ toàn bộ số lượng
+        Optional<SupplierSKU> singleMatch = eligible.stream()
+                .filter(s -> safeInt(s.getAvailableStock()) >= quantity)
+                .findFirst();
+        if (singleMatch.isPresent()) {
+            return List.of(new SkuAllocation(singleMatch.get(), quantity));
+        }
+
+        // 2. Fallback: kiểm tra tổng tồn kho khả dụng rồi tách đơn theo đơn giá tăng dần
+        long totalEligibleStock = eligible.stream()
+                .mapToLong(s -> safeInt(s.getAvailableStock()))
+                .sum();
+        if (totalEligibleStock < quantity) {
+            throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Không đủ tồn kho cho '" + templateName + "' (yêu cầu " + quantity
-                            + ", tồn kho khả dụng cao nhất tại một xưởng là " + maxStock + ")."
+                    "Tổng tồn kho khả dụng không đủ cho '" + templateName
+                            + "' trong hạn giao " + maxLeadTimeDays + " ngày (yêu cầu " + quantity
+                            + ", tổng tồn kho đáp ứng được là " + totalEligibleStock + ")."
             );
         }
 
-        if (!anyFastEnough) {
-            int minLeadTime = candidates.stream()
-                    .filter(s -> s.getLeadTimeDays() != null)
-                    .mapToInt(SupplierSKU::getLeadTimeDays)
-                    .min()
-                    .orElse(0);
+        List<SkuAllocation> allocations = new ArrayList<>();
+        int remaining = quantity;
+        for (SupplierSKU sku : eligible) {
+            if (remaining <= 0) break;
+            int take = Math.min(safeInt(sku.getAvailableStock()), remaining);
+            if (take > 0) {
+                allocations.add(new SkuAllocation(sku, take));
+                remaining -= take;
+            }
+        }
+        return allocations;
+    }
+
+    private boolean isEligible(SupplierSKU sku, int maxLeadTimeDays) {
+        return sku.getBaseCost() != null
+                && sku.getLeadTimeDays() != null
+                && sku.getLeadTimeDays() <= maxLeadTimeDays
+                && safeInt(sku.getAvailableStock()) > 0;
+    }
+
+    private ResponseStatusException buildNoEligibleException(
+            List<SupplierSKU> candidates,
+            int maxLeadTimeDays,
+            String templateName) {
+        boolean anyValidFastEnough = candidates.stream()
+                .anyMatch(s -> s.getBaseCost() != null
+                        && s.getLeadTimeDays() != null
+                        && s.getLeadTimeDays() <= maxLeadTimeDays);
+
+        if (anyValidFastEnough) {
             return new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Không có xưởng nào đáp ứng hạn giao " + maxLeadTimeDays + " ngày cho '"
-                            + templateName + "' (nhanh nhất hiện tại là " + minLeadTime + " ngày)."
+                    "Các xưởng đáp ứng hạn giao " + maxLeadTimeDays + " ngày cho '"
+                            + templateName + "' hiện đã hết tồn kho khả dụng."
+            );
+        }
+
+        OptionalInt minLeadTime = candidates.stream()
+                .filter(s -> s.getBaseCost() != null && s.getLeadTimeDays() != null)
+                .mapToInt(SupplierSKU::getLeadTimeDays)
+                .min();
+
+        if (minLeadTime.isEmpty()) {
+            return new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Mẫu thiết bị '" + templateName + "' chưa có cấu hình đơn giá hoặc hạn giao hợp lệ."
             );
         }
 
         return new ResponseStatusException(
                 HttpStatus.CONFLICT,
-                "Không có xưởng nào đáp ứng đồng thời số lượng " + quantity
-                        + " và hạn giao " + maxLeadTimeDays + " ngày cho '" + templateName + "'."
+                "Không có xưởng nào đáp ứng hạn giao " + maxLeadTimeDays + " ngày cho '"
+                        + templateName + "' (nhanh nhất hiện tại là " + minLeadTime.getAsInt() + " ngày)."
         );
     }
 

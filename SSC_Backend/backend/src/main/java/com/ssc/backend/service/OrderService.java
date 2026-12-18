@@ -91,25 +91,30 @@ public class OrderService {
         BigDecimal totalCost = BigDecimal.ZERO;
 
         for (QuoteRequestDTO req : sortedRequests) {
-            SupplierSKU selectedSku = supplierSelectionService.selectAndReserveBestSku(
-                    req.getTemplateId(), req.getQuantity(), req.getMaxLeadTimeDays()
-            );
+            List<SupplierSelectionService.SkuAllocation> allocations =
+                    supplierSelectionService.selectAndReserveBestSkus(
+                        req.getTemplateId(), req.getQuantity(), req.getMaxLeadTimeDays()
+                );
 
-            BigDecimal unitCost = selectedSku.getBaseCost();
-            BigDecimal subtotal = unitCost.multiply(BigDecimal.valueOf(req.getQuantity()));
+            for (SupplierSelectionService.SkuAllocation alloc : allocations) {
+                SupplierSKU selectedSku = alloc.sku();
+                int allocatedQty = alloc.allocatedQuantity();
+                BigDecimal unitCost = selectedSku.getBaseCost();
+                BigDecimal subtotal = unitCost.multiply(BigDecimal.valueOf(allocatedQty));
 
-            OrderItem item = new OrderItem();
-            item.setOrderId(order.getOrderId());
-            item.setSkuId(selectedSku.getSkuId());
-            item.setTemplateId(req.getTemplateId());
-            item.setQuantity(req.getQuantity());
-            item.setMaxLeadTimeDays(req.getMaxLeadTimeDays());
-            item.setUnitCost(unitCost);
-            item.setSubtotal(subtotal);
-            item.setItemStatus(STATUS_PENDING);
+                OrderItem item = new OrderItem();
+                item.setOrderId(order.getOrderId());
+                item.setSkuId(selectedSku.getSkuId());
+                item.setTemplateId(req.getTemplateId());
+                item.setQuantity(allocatedQty);
+                item.setMaxLeadTimeDays(req.getMaxLeadTimeDays());
+                item.setUnitCost(unitCost);
+                item.setSubtotal(subtotal);
+                item.setItemStatus(STATUS_PENDING);
 
-            itemsToSave.add(item);
-            totalCost = totalCost.add(subtotal);
+                itemsToSave.add(item);
+                totalCost = totalCost.add(subtotal);
+            }
         }
 
         List<OrderItem> savedItems = orderItemRepository.saveAllAndFlush(itemsToSave);

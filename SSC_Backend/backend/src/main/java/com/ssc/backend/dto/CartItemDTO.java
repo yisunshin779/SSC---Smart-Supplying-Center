@@ -1,6 +1,7 @@
 package com.ssc.backend.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import lombok.Data;
 
@@ -12,11 +13,11 @@ public class CartItemDTO {
     private String category;
     private Integer quantity;
     private Integer maxLeadTimeDays;
-    private Integer estimatedSkuId;
-    private String estimatedSupplierName;
+    private boolean split;
     private Integer estimatedLeadTimeDays;
-    private BigDecimal estimatedUnitCost;
+    private BigDecimal estimatedAverageUnitCost;
     private BigDecimal estimatedTotalCost;
+    private List<QuoteAllocationDTO> allocations;
 
     public static CartItemDTO fromPreview(
             String itemKey,
@@ -30,11 +31,11 @@ public class CartItemDTO {
         dto.setCategory(preview.getCategory());
         dto.setQuantity(quantity);
         dto.setMaxLeadTimeDays(maxLeadTimeDays);
-        dto.setEstimatedSkuId(preview.getSkuId());
-        dto.setEstimatedSupplierName(preview.getSupplierName());
-        dto.setEstimatedLeadTimeDays(preview.getLeadTimeDays());
-        dto.setEstimatedUnitCost(preview.getUnitCost());
+        dto.setSplit(preview.isSplit());
+        dto.setEstimatedLeadTimeDays(preview.getEstimatedLeadTimeDays());
+        dto.setEstimatedAverageUnitCost(preview.getAverageUnitCost());
         dto.setEstimatedTotalCost(preview.getTotalCost());
+        dto.setAllocations(preview.getAllocations());
         return dto;
     }
 }
