@@ -1049,6 +1049,7 @@ export default function CustomerStorefront() {
             </div>
           ) : (
             <div className="space-y-5 mt-4">
+  
   {myOrders.map((order) => {
     const items = order.items ?? [];
     const templateCounts = items.reduce<Record<number, number>>((acc, i) => {

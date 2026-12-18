@@ -1,0 +1,14 @@
+package com.ssc.backend.dto;
+
+import java.math.BigDecimal;
+
+import lombok.Data;
+
+@Data
+public class SupplierSkuCreateDTO {
+    private Integer templateId;
+    private String supplierName; // Chỉ dùng nếu xưởng chưa có SKU nào để kế thừa tên
+    private BigDecimal baseCost;
+    private Integer availableStock;
+    private Integer leadTimeDays;
+}
