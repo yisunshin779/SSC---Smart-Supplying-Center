@@ -24,18 +24,28 @@ export interface QuoteRequestDTO {
   maxLeadTimeDays: number;
 }
 
+export interface QuoteAllocationDTO {
+  skuId: number;
+  supplierName: string;
+  allocatedQuantity: number;
+  leadTimeDays: number;
+  availableStock: number;
+  unitCost: number;
+  subtotal: number;
+}
+
 export interface QuotePreviewDTO {
   templateId: number;
   templateName: string;
   category: string;
-  skuId: number;
-  supplierName: string;
   quantity: number;
   maxLeadTimeDays: number;
-  leadTimeDays: number;
-  availableStock: number;
-  unitCost: number;
+  split: boolean;
+  estimatedLeadTimeDays: number;
+  totalAvailableStock: number;
+  averageUnitCost: number;
   totalCost: number;
+  allocations: QuoteAllocationDTO[];
 }
 
 export interface CartItemDTO {
@@ -45,11 +55,11 @@ export interface CartItemDTO {
   category: string;
   quantity: number;
   maxLeadTimeDays: number;
-  estimatedSkuId: number;
-  estimatedSupplierName: string;
+  split: boolean;
   estimatedLeadTimeDays: number;
-  estimatedUnitCost: number;
+  estimatedAverageUnitCost: number;
   estimatedTotalCost: number;
+  allocations: QuoteAllocationDTO[];
 }
 
 export interface OrderItemResponseDTO {
