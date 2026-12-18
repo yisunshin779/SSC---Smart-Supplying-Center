@@ -92,3 +92,40 @@ export interface OrderResponseDTO {
   createdAt: string;
   items: OrderItemResponseDTO[];
 }
+
+export interface SupplierCatalogSkuDTO {
+  skuId: number;
+  templateId: number;
+  templateName: string | null;
+  category: string | null;
+  baseSpecs: string | null;
+  supplierName: string;
+  supplierUsername: string | null;
+  baseCost: number;
+  availableStock: number;
+  inProductionStock: number;
+  leadTimeDays: number;
+}
+
+export interface SupplierSkuCreateDTO {
+  templateId: number;
+  supplierName?: string;
+  baseCost: number;
+  availableStock: number;
+  leadTimeDays: number;
+}
+
+export interface SupplierProductCreateDTO {
+  templateName: string;
+  category: string;
+  baseSpecs: string;
+  supplierName?: string;
+  baseCost: number;
+  availableStock: number;
+  leadTimeDays: number;
+}
+
+export interface SupplierSkuUpdateDTO {
+  baseCost: number;
+  leadTimeDays: number;
+}

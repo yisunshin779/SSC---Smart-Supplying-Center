@@ -6,7 +6,11 @@ import type {
   ProductTemplate,
   QuotePreviewDTO,
   QuoteRequestDTO,
+  SupplierCatalogSkuDTO,
+  SupplierProductCreateDTO,
   SupplierSKU,
+  SupplierSkuCreateDTO,
+  SupplierSkuUpdateDTO,
 } from "../types/ssc";
 
 const api = axios.create({
@@ -152,6 +156,32 @@ export const restockSupplierSku = (skuId: number, addStock: number) => {
   return api.put<SupplierSKU>(`/admin/skus/${skuId}/restock`, null, {
     params: { addStock },
   });
+};
+
+export const getMyCatalogSkus = () => {
+  return api.get<SupplierCatalogSkuDTO[]>("/supplier/catalog/skus");
+};
+
+export const registerMySku = (data: SupplierSkuCreateDTO) => {
+  return api.post<SupplierCatalogSkuDTO>("/supplier/catalog/skus", data);
+};
+
+export const createMyProductAndSku = (data: SupplierProductCreateDTO) => {
+  return api.post<SupplierCatalogSkuDTO>("/supplier/catalog/products", data);
+};
+
+export const updateMySkuTerms = (skuId: number, data: SupplierSkuUpdateDTO) => {
+  return api.put<SupplierCatalogSkuDTO>(`/supplier/catalog/skus/${skuId}`, data);
+};
+
+export const adjustMySkuStock = (skuId: number, delta: number) => {
+  return api.put<SupplierCatalogSkuDTO>(`/supplier/catalog/skus/${skuId}/stock`, null, {
+    params: { delta },
+  });
+};
+
+export const pauseMySku = (skuId: number) => {
+  return api.put<SupplierCatalogSkuDTO>(`/supplier/catalog/skus/${skuId}/pause`);
 };
 
 export default api;
