@@ -37,6 +37,7 @@ public class CatalogSeedService {
             String templateName,
             String category,
             String baseSpecs,
+            String imageUrl,
             List<SeedSku> skus) {}
 
     private final JsonMapper jsonMapper;
@@ -71,6 +72,7 @@ public class CatalogSeedService {
         }
 
         int insertedTemplates = 0;
+        int updatedImages = 0;
         int insertedSkus = 0;
 
         for (SeedProduct sp : seedProducts) {
@@ -78,14 +80,25 @@ public class CatalogSeedService {
                     .findByTemplateNameIgnoreCase(sp.templateName().trim())
                     .orElse(null);
 
+            String normalizedImageUrl = (sp.imageUrl() != null && !sp.imageUrl().isBlank())
+                    ? sp.imageUrl().trim()
+                    : null;
+
             if (template == null) {
                 ProductTemplate newTemplate = new ProductTemplate();
                 newTemplate.setTemplateName(sp.templateName().trim());
                 newTemplate.setCategory(sp.category().trim());
                 newTemplate.setBaseSpecs(sp.baseSpecs() != null ? sp.baseSpecs().trim() : "");
+                newTemplate.setImageUrl(normalizedImageUrl);
                 // Gọi qua ProductService để tự xóa cache Redis "products" khi có mẫu mới
                 template = productService.createProduct(newTemplate);
                 insertedTemplates++;
+            } else if ((template.getImageUrl() == null || template.getImageUrl().isBlank())
+                    && normalizedImageUrl != null) {
+                template.setImageUrl(normalizedImageUrl);
+                // Lưu lại và xóa cache Redis "products" để API trả về imageUrl mới
+                template = productService.createProduct(template);
+                updatedImages++;
             }
 
             if (sp.skus() == null) {
@@ -113,7 +126,7 @@ public class CatalogSeedService {
             }
         }
 
-        log.info("Hoàn tất seed catalog SSC: +{} mẫu thiết bị mới, +{} SKU mới.",
-                insertedTemplates, insertedSkus);
+        log.info("Hoàn tất seed catalog SSC: +{} mẫu thiết bị mới, +{} mẫu bổ sung ảnh, +{} SKU mới.",
+                insertedTemplates, updatedImages, insertedSkus);
     }
 }

@@ -3,6 +3,7 @@ package com.ssc.backend.service;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -112,9 +113,10 @@ public class SupplierCatalogService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Danh mục thiết bị không được để trống.");
         }
 
-        // Kiểm tra toàn bộ thông số SKU trước khi gọi createProduct để tránh xóa cache Redis thừa
+        // Kiểm tra toàn bộ thông số SKU và URL ảnh trước khi gọi createProduct để tránh xóa cache Redis thừa
         validateSkuTerms(req.getBaseCost(), req.getLeadTimeDays());
         validateInitialStock(req.getAvailableStock());
+        String normalizedImageUrl = normalizeImageUrl(req.getImageUrl());
 
         Optional<ProductTemplate> duplicate = productTemplateRepository.findByTemplateNameIgnoreCase(trimmedName);
         if (duplicate.isPresent()) {
@@ -130,6 +132,7 @@ public class SupplierCatalogService {
         template.setTemplateName(trimmedName);
         template.setCategory(trimmedCategory);
         template.setBaseSpecs(req.getBaseSpecs() != null ? req.getBaseSpecs().trim() : "");
+        template.setImageUrl(normalizedImageUrl);
 
         // Gọi qua ProductService để tự động kích hoạt @CacheEvict("products") trên Redis
         ProductTemplate savedTemplate = productService.createProduct(template);
@@ -250,6 +253,37 @@ public class SupplierCatalogService {
         }
     }
 
+    private String normalizeImageUrl(String raw) {
+        String trimmed = trimToNull(raw);
+        if (trimmed == null) {
+            return null;
+        }
+        if (trimmed.length() > 500) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Đường dẫn ảnh không được vượt quá 500 ký tự."
+            );
+        }
+        if (trimmed.contains("..") || trimmed.contains("\\")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Đường dẫn ảnh không hợp lệ."
+            );
+        }
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        boolean validPrefix = trimmed.startsWith("/images/")
+                || trimmed.startsWith("/uploads/")
+                || lower.startsWith("http://")
+                || lower.startsWith("https://");
+        if (!validPrefix) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Đường dẫn ảnh chỉ chấp nhận tiền tố /images/, /uploads/, http:// hoặc https://."
+            );
+        }
+        return trimmed;
+    }
+
     private String trimToNull(String value) {
         if (value == null) return null;
         String trimmed = value.trim();
@@ -263,6 +297,7 @@ public class SupplierCatalogService {
         dto.setTemplateName(template != null ? template.getTemplateName() : null);
         dto.setCategory(template != null ? template.getCategory() : null);
         dto.setBaseSpecs(template != null ? template.getBaseSpecs() : null);
+        dto.setImageUrl(template != null ? template.getImageUrl() : null);
         dto.setSupplierName(sku.getSupplierName());
         dto.setSupplierUsername(sku.getSupplierUsername());
         dto.setBaseCost(sku.getBaseCost());

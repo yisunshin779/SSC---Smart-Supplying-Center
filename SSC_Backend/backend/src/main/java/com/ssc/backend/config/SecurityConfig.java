@@ -59,6 +59,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/supplier", "/api/supplier/**").hasAnyRole("SUPPLIER", "ADMIN")
                 .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
 
+                .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

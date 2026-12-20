@@ -1,8 +1,10 @@
 package com.ssc.backend.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,11 +15,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.ssc.backend.dto.SupplierCatalogSkuDTO;
 import com.ssc.backend.dto.SupplierProductCreateDTO;
 import com.ssc.backend.dto.SupplierSkuCreateDTO;
 import com.ssc.backend.dto.SupplierSkuUpdateDTO;
+import com.ssc.backend.service.ImageStorageService;
 import com.ssc.backend.service.SupplierCatalogService;
 
 @RestController
@@ -25,9 +29,13 @@ import com.ssc.backend.service.SupplierCatalogService;
 public class SupplierCatalogController {
 
     private final SupplierCatalogService supplierCatalogService;
+    private final ImageStorageService imageStorageService;
 
-    public SupplierCatalogController(SupplierCatalogService supplierCatalogService) {
+    public SupplierCatalogController(
+            SupplierCatalogService supplierCatalogService,
+            ImageStorageService imageStorageService) {
         this.supplierCatalogService = supplierCatalogService;
+        this.imageStorageService = imageStorageService;
     }
 
     // 1. Xem toàn bộ SKU của xưởng đang đăng nhập
@@ -82,5 +90,13 @@ public class SupplierCatalogController {
             Authentication auth,
             @PathVariable Integer skuId) {
         return ResponseEntity.ok(supplierCatalogService.pauseSku(auth.getName(), skuId));
+    }
+
+    // 7. Upload ảnh mẫu thiết bị (trả về { "imageUrl": "/uploads/products/<uuid>.<ext>" })
+    @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, String>> uploadProductImage(
+            @RequestParam("file") MultipartFile file) {
+        String imageUrl = imageStorageService.storeProductImage(file);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("imageUrl", imageUrl));
     }
 }

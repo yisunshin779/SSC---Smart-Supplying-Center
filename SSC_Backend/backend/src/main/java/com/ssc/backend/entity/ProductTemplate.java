@@ -34,6 +34,17 @@ public class ProductTemplate {
     @Column(name = "Created_At", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(length = 500)
+    private String imageUrl;
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
+    }
+
     // Constructor phục vụ khởi tạo dữ liệu mẫu trong DataInitializer
     public ProductTemplate(String templateName, String category, String baseSpecs) {
         this.templateName = templateName;

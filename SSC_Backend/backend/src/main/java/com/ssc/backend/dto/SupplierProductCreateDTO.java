@@ -13,4 +13,5 @@ public class SupplierProductCreateDTO {
     private BigDecimal baseCost;
     private Integer availableStock;
     private Integer leadTimeDays;
+    private String imageUrl;
 }

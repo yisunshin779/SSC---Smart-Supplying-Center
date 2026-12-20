@@ -3,6 +3,7 @@
     "templateName": "SSC Workstation X1",
     "category": "Workstation & Laptop",
     "baseSpecs": "Xeon W-2400, 64GB ECC DDR5, RTX 4000 Ada, 2TB NVMe",
+    "imageUrl": "/images/products/workstation-x1.jpg",
     "skus": [
       { "supplierUsername": "supplier_bacninh", "supplierName": "Xưởng CNC Bắc Ninh", "baseCost": 32000000, "availableStock": 100, "leadTimeDays": 12 },
       { "supplierUsername": "supplier_thainguyen", "supplierName": "Xưởng Công nghệ cao Thái Nguyên", "baseCost": 31500000, "availableStock": 30, "leadTimeDays": 14 },
@@ -18,6 +19,7 @@
     "templateName": "SSC Ultrabook Pro 14",
     "category": "Workstation & Laptop",
     "baseSpecs": "Core Ultra 7, 32GB LPDDR5x, 1TB NVMe, Vỏ nhôm CNC 1.2kg",
+    "imageUrl": "/images/products/ultrabook-pro-14.jpg",
     "skus": [
       { "supplierUsername": "supplier_bacninh", "supplierName": "Xưởng CNC Bắc Ninh", "baseCost": 19500000, "availableStock": 80, "leadTimeDays": 14 },
       { "supplierUsername": "supplier_haiduong", "supplierName": "Nhà máy Thiết bị số Hải Dương", "baseCost": 19800000, "availableStock": 45, "leadTimeDays": 12 },
@@ -32,6 +34,7 @@
     "templateName": "SSC EdgeNode S2",
     "category": "Máy chủ & Edge Node",
     "baseSpecs": "16-Core ARM/x86, 64GB ECC, Khung rack 1U không quạt",
+    "imageUrl": "/images/products/edgenode-s2.jpg",
     "skus": [
       { "supplierUsername": "supplier_bacninh", "supplierName": "Xưởng CNC Bắc Ninh", "baseCost": 28000000, "availableStock": 15, "leadTimeDays": 12 },
       { "supplierUsername": "supplier_thainguyen", "supplierName": "Xưởng Công nghệ cao Thái Nguyên", "baseCost": 28500000, "availableStock": 10, "leadTimeDays": 10 },
@@ -45,6 +48,7 @@
     "templateName": "SSC Managed Switch 24P",
     "category": "Thiết bị mạng",
     "baseSpecs": "24 cổng 2.5GbE PoE+, 4 cổng SFP+ 10G, Quản lý L2+/L3",
+    "imageUrl": "/images/products/managed-switch-24p.jpg",
     "skus": [
       { "supplierUsername": "supplier_bacninh", "supplierName": "Xưởng CNC Bắc Ninh", "baseCost": 6200000, "availableStock": 90, "leadTimeDays": 10 },
       { "supplierUsername": "supplier_haiduong", "supplierName": "Nhà máy Thiết bị số Hải Dương", "baseCost": 6350000, "availableStock": 50, "leadTimeDays": 12 },
@@ -60,6 +64,7 @@
     "templateName": "SSC Studio Monitor 27 inch 4K",
     "category": "Màn hình & Ngoại vi",
     "baseSpecs": "IPS 3840x2160, 99% DCI-P3, USB-C PD 96W, Cân màu Delta E < 2",
+    "imageUrl": "/images/products/studio-monitor-4k.jpg",
     "skus": [
       { "supplierUsername": "supplier_haiduong", "supplierName": "Nhà máy Thiết bị số Hải Dương", "baseCost": 10900000, "availableStock": 25, "leadTimeDays": 14 },
       { "supplierUsername": "supplier_hcm", "supplierName": "Tổ hợp Điện tử Thủ Đức", "baseCost": 11200000, "availableStock": 45, "leadTimeDays": 10 },
@@ -74,6 +79,7 @@
     "templateName": "SSC NVMe Enterprise 2TB",
     "category": "Linh kiện & Lưu trữ",
     "baseSpecs": "PCIe 4.0 U.2/M.2, Độ bền 3 DWPD, Bảo vệ mất điện PLP",
+    "imageUrl": "/images/products/nvme-enterprise-2tb.jpg",
     "skus": [
       { "supplierUsername": "supplier_hcm", "supplierName": "Tổ hợp Điện tử Thủ Đức", "baseCost": 5450000, "availableStock": 50, "leadTimeDays": 14 },
       { "supplierUsername": "supplier_binhduong", "supplierName": "Nhà máy Linh kiện Bình Dương", "baseCost": 5500000, "availableStock": 60, "leadTimeDays": 12 },
@@ -90,6 +96,7 @@
     "templateName": "SSC Industrial Gateway G1",
     "category": "IoT & Điều khiển",
     "baseSpecs": "RS485/Modbus/CAN, MQTT TLS, Bộ nhớ công nghiệp 32GB eMMC",
+    "imageUrl": "/images/products/industrial-gateway-g1.jpg",
     "skus": [
       { "supplierUsername": "supplier_danang", "supplierName": "Xưởng Mạch nhúng Đà Nẵng", "baseCost": 4200000, "availableStock": 30, "leadTimeDays": 10 },
       { "supplierUsername": "supplier_cantho", "supplierName": "Trung tâm Phần cứng Cần Thơ", "baseCost": 4350000, "availableStock": 25, "leadTimeDays": 14 },
