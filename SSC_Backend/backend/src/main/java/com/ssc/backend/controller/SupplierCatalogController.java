@@ -1,0 +1,86 @@
+package com.ssc.backend.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ssc.backend.dto.SupplierCatalogSkuDTO;
+import com.ssc.backend.dto.SupplierProductCreateDTO;
+import com.ssc.backend.dto.SupplierSkuCreateDTO;
+import com.ssc.backend.dto.SupplierSkuUpdateDTO;
+import com.ssc.backend.service.SupplierCatalogService;
+
+@RestController
+@RequestMapping("/api/supplier/catalog")
+public class SupplierCatalogController {
+
+    private final SupplierCatalogService supplierCatalogService;
+
+    public SupplierCatalogController(SupplierCatalogService supplierCatalogService) {
+        this.supplierCatalogService = supplierCatalogService;
+    }
+
+    // 1. Xem toàn bộ SKU của xưởng đang đăng nhập
+    @GetMapping("/skus")
+    public ResponseEntity<List<SupplierCatalogSkuDTO>> getMySkus(Authentication auth) {
+        return ResponseEntity.ok(supplierCatalogService.getMySkus(auth.getName()));
+    }
+
+    // 2. Đăng ký cung ứng một mẫu thiết bị đã có trên sàn
+    @PostMapping("/skus")
+    public ResponseEntity<SupplierCatalogSkuDTO> registerExistingTemplate(
+            Authentication auth,
+            @RequestBody SupplierSkuCreateDTO request) {
+        SupplierCatalogSkuDTO created = supplierCatalogService.registerSkuForExistingTemplate(
+                auth.getName(), request
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    // 3. Tự đăng mẫu thiết bị mới + tạo luôn SKU khởi tạo (tự xóa cache Redis)
+    @PostMapping("/products")
+    public ResponseEntity<SupplierCatalogSkuDTO> createProductAndSku(
+            Authentication auth,
+            @RequestBody SupplierProductCreateDTO request) {
+        SupplierCatalogSkuDTO created = supplierCatalogService.createProductAndRegisterSku(
+                auth.getName(), request
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    // 4. Cập nhật đơn giá và thời gian giao hàng (không chạm tồn kho)
+    @PutMapping("/skus/{skuId}")
+    public ResponseEntity<SupplierCatalogSkuDTO> updateSkuTerms(
+            Authentication auth,
+            @PathVariable Integer skuId,
+            @RequestBody SupplierSkuUpdateDTO request) {
+        return ResponseEntity.ok(supplierCatalogService.updateSkuTerms(auth.getName(), skuId, request));
+    }
+
+    // 5. Điều chỉnh tồn kho theo độ lệch tương đối (+ nhập thêm / - giảm bớt) dưới khóa ghi
+    @PutMapping("/skus/{skuId}/stock")
+    public ResponseEntity<SupplierCatalogSkuDTO> adjustSkuStock(
+            Authentication auth,
+            @PathVariable Integer skuId,
+            @RequestParam Integer delta) {
+        return ResponseEntity.ok(supplierCatalogService.adjustSkuStock(auth.getName(), skuId, delta));
+    }
+
+    // 6. Tạm ngừng cung ứng (đưa tồn kho khả dụng về 0, giữ nguyên hàng đang gia công)
+    @PutMapping("/skus/{skuId}/pause")
+    public ResponseEntity<SupplierCatalogSkuDTO> pauseSku(
+            Authentication auth,
+            @PathVariable Integer skuId) {
+        return ResponseEntity.ok(supplierCatalogService.pauseSku(auth.getName(), skuId));
+    }
+}
