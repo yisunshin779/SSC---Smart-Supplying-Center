@@ -42,6 +42,13 @@ const SUPPLIER_ACCOUNTS = [
   { username: "supplier_bacninh", name: "Xưởng CNC Bắc Ninh" },
   { username: "supplier_hcm", name: "Tổ hợp Điện tử Thủ Đức" },
   { username: "supplier_danang", name: "Xưởng Mạch nhúng Đà Nẵng" },
+  { username: "supplier_haiphong", name: "Xưởng Lắp ráp Hải Phòng" },
+  { username: "supplier_binhduong", name: "Nhà máy Linh kiện Bình Dương" },
+  { username: "supplier_dongnai", name: "Tổ hợp Cơ điện tử Đồng Nai" },
+  { username: "supplier_thainguyen", name: "Xưởng Công nghệ cao Thái Nguyên" },
+  { username: "supplier_vinhphuc", name: "Xưởng Gia công Chính xác Vĩnh Phúc" },
+  { username: "supplier_haiduong", name: "Nhà máy Thiết bị số Hải Dương" },
+  { username: "supplier_cantho", name: "Trung tâm Phần cứng Cần Thơ" },
 ];
 
 const STATUS_BADGE: Record<OrderStatus, { label: string; className: string }> = {
