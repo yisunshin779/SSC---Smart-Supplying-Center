@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { FormEvent } from "react";
 import axios from "axios";
 import {
@@ -9,9 +9,11 @@ import {
   updateMySkuTerms,
   adjustMySkuStock,
   pauseMySku,
+  uploadProductImage,
   getApiErrorMessage,
 } from "../services/api";
 import type { ProductTemplate, SupplierCatalogSkuDTO } from "../types/ssc";
+import ProductImage from "./ProductImage";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +43,9 @@ type BannerMessage = {
 
 type RowAction = "terms" | "stock" | "pause";
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
 const formatCurrency = (value?: number | null) =>
   `${(Number(value) || 0).toLocaleString("vi-VN")} ₫`;
 
@@ -64,11 +69,14 @@ export default function SupplierCatalogTab({
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("Laptop");
   const [newSpecs, setNewSpecs] = useState("");
+  const [newImageUrl, setNewImageUrl] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [newSupplierName, setNewSupplierName] = useState("");
   const [newBaseCost, setNewBaseCost] = useState("15000000");
   const [newStock, setNewStock] = useState("50");
   const [newLeadTime, setNewLeadTime] = useState("10");
   const [isCreatingProduct, setIsCreatingProduct] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Trạng thái sửa trực tiếp giá / hạn giao trên từng dòng
   const [editingSkuId, setEditingSkuId] = useState<number | null>(null);
@@ -126,6 +134,11 @@ export default function SupplierCatalogTab({
     return allProducts.filter((p) => !registeredIds.has(p.templateId));
   }, [allProducts, mySkus]);
 
+  const selectedTemplate = useMemo(
+    () => availableTemplates.find((p) => p.templateId === selectedTemplateId) ?? null,
+    [availableTemplates, selectedTemplateId]
+  );
+
   const needsSupplierName = mySkus.length === 0;
   const totalAvailable = mySkus.reduce((sum, s) => sum + (Number(s.availableStock) || 0), 0);
   const totalInProduction = mySkus.reduce(
@@ -149,6 +162,61 @@ export default function SupplierCatalogTab({
       return { error: "Thời gian giao hàng phải là số nguyên tối thiểu 1 ngày." } as const;
     }
     return { cost, stock, lead } as const;
+  };
+
+  const resetFileInput = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleClearNewImage = () => {
+    setNewImageUrl("");
+    resetFileInput();
+  };
+
+  const handleUploadNewImage = async (file: File | null) => {
+    if (!file) return;
+
+    if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setMessage({
+        type: "error",
+        text: "Chỉ chấp nhận file ảnh định dạng PNG, JPEG hoặc WebP.",
+      });
+      resetFileInput();
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      setMessage({
+        type: "error",
+        text: "Dung lượng ảnh tối đa là 5MB.",
+      });
+      resetFileInput();
+      return;
+    }
+
+    setIsUploadingImage(true);
+    setMessage({ type: "", text: "" });
+    try {
+      const res = await uploadProductImage(file);
+      setNewImageUrl(res.data.imageUrl);
+      setMessage({
+        type: "success",
+        text: "Đã tải ảnh sản phẩm lên máy chủ.",
+      });
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: getApiErrorMessage(
+          error,
+          "Không thể tải ảnh lên (chỉ nhận PNG/JPEG/WebP ≤ 5MB)."
+        ),
+      });
+    } finally {
+      setIsUploadingImage(false);
+      resetFileInput();
+    }
   };
 
   const handleRegisterExisting = async (e: FormEvent<HTMLFormElement>) => {
@@ -214,10 +282,12 @@ export default function SupplierCatalogTab({
     setMessage({ type: "", text: "" });
     try {
       const trimmedSupplierName = newSupplierName.trim();
+      const trimmedImageUrl = newImageUrl.trim();
       const res = await createMyProductAndSku({
         templateName: trimmedName,
         category: trimmedCategory,
         baseSpecs: newSpecs.trim(),
+        ...(trimmedImageUrl ? { imageUrl: trimmedImageUrl } : {}),
         ...(needsSupplierName && trimmedSupplierName
           ? { supplierName: trimmedSupplierName }
           : {}),
@@ -227,6 +297,7 @@ export default function SupplierCatalogTab({
       });
       setNewName("");
       setNewSpecs("");
+      handleClearNewImage();
       setMessage({
         type: "success",
         text: `Đã đăng mẫu mới "${res.data.templateName ?? trimmedName}" (SKU-${res.data.skuId}) và làm mới cache Redis!`,
@@ -451,6 +522,25 @@ export default function SupplierCatalogTab({
                       </option>
                     ))}
                   </select>
+
+                  {selectedTemplate && (
+                    <div className="mt-3 flex items-center gap-3 rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+                      <ProductImage
+                        imageUrl={selectedTemplate.imageUrl}
+                        alt={selectedTemplate.templateName}
+                        category={selectedTemplate.category}
+                        className="h-12 w-16 rounded-md border border-slate-200 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-800 truncate">
+                          {selectedTemplate.templateName}
+                        </div>
+                        <div className="text-xs text-slate-500 line-clamp-2">
+                          {selectedTemplate.baseSpecs || "—"}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {needsSupplierName && (
@@ -580,6 +670,55 @@ export default function SupplierCatalogTab({
                 />
               </div>
 
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase text-slate-600">
+                  Ảnh sản phẩm (tùy chọn — tải PNG/JPG/WebP ≤ 5MB hoặc dán URL)
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Input
+                    placeholder="/images/products/... hoặc https://..."
+                    value={newImageUrl}
+                    onChange={(e) => setNewImageUrl(e.target.value)}
+                  />
+                  <Input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={isUploadingImage}
+                    onChange={(e) => handleUploadNewImage(e.target.files?.[0] ?? null)}
+                    className="sm:w-56 cursor-pointer"
+                  />
+                </div>
+
+                {isUploadingImage && (
+                  <p className="flex items-center gap-1.5 text-xs text-blue-600 font-medium">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Đang tải ảnh lên máy chủ...</span>
+                  </p>
+                )}
+
+                {newImageUrl.trim() && (
+                  <div className="flex items-start gap-3 pt-1">
+                    <ProductImage
+                      imageUrl={newImageUrl}
+                      alt="Xem trước ảnh thiết bị"
+                      category={newCategory}
+                      className="aspect-[4/3] w-40 rounded-lg border border-slate-200 shrink-0"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleClearNewImage}
+                      className="h-8 text-xs text-slate-600 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5 mr-1" />
+                      Gỡ ảnh
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               {needsSupplierName && (
                 <div>
                   <label className="text-xs font-semibold uppercase text-slate-600">
@@ -640,7 +779,7 @@ export default function SupplierCatalogTab({
 
               <Button
                 type="submit"
-                disabled={isCreatingProduct}
+                disabled={isCreatingProduct || isUploadingImage}
                 className="w-full bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
               >
                 {isCreatingProduct ? (
@@ -725,11 +864,21 @@ export default function SupplierCatalogTab({
                         </td>
 
                         <td className="px-4 py-4">
-                          <div className="font-semibold text-slate-800">
-                            {sku.templateName ?? `Mẫu #${sku.templateId}`}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {sku.category ?? "—"} • Template #{sku.templateId}
+                          <div className="flex items-center gap-3">
+                            <ProductImage
+                              imageUrl={sku.imageUrl}
+                              alt={sku.templateName ?? `Mẫu #${sku.templateId}`}
+                              category={sku.category}
+                              className="h-10 w-12 rounded-md border border-slate-200 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-slate-800">
+                                {sku.templateName ?? `Mẫu #${sku.templateId}`}
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                {sku.category ?? "—"} • Template #{sku.templateId}
+                              </div>
+                            </div>
                           </div>
                         </td>
 

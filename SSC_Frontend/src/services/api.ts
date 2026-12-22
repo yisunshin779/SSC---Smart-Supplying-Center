@@ -17,6 +17,24 @@ const api = axios.create({
   baseURL: "http://localhost:8080/api",
 });
 
+const API_ORIGIN = (api.defaults.baseURL ?? "").replace(/\/api\/?$/, "");
+
+// /images/... lấy từ public của Frontend; /uploads/... trỏ về Backend origin (dev) hoặc cùng origin (Nginx)
+export const resolveProductImageUrl = (imageUrl?: string | null): string | null => {
+  if (!imageUrl || !imageUrl.trim()) return null;
+  const trimmed = imageUrl.trim();
+  if (trimmed.startsWith("/uploads/")) {
+    return `${API_ORIGIN}${trimmed}`;
+  }
+  return trimmed;
+};
+
+export const uploadProductImage = (file: File) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return api.post<{ imageUrl: string }>("/supplier/catalog/images", formData);
+};
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token) {

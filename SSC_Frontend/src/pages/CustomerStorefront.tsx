@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   getAvailableProducts,
@@ -22,6 +22,7 @@ import type {
   ProductTemplate,
   QuotePreviewDTO,
 } from "../types/ssc";
+import ProductImage from "../components/ProductImage";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -113,6 +114,7 @@ function MessageBanner({ message }: { message: BannerMessage }) {
 export default function CustomerStorefront() {
   // Danh mục & bộ lọc
   const [products, setProducts] = useState<ProductTemplate[]>([]);
+  const [catalogCache, setCatalogCache] = useState<Record<number, ProductTemplate>>({});
   const [categories, setCategories] = useState<string[]>([]);
   const [searchInput, setSearchInput] = useState<string>("");
   const [debouncedQuery, setDebouncedQuery] = useState<string>("");
@@ -177,7 +179,15 @@ export default function CustomerStorefront() {
     getAvailableProducts(debouncedQuery, selectedCategory)
       .then((res) => {
         if (cancelled) return;
-        setProducts(Array.isArray(res.data) ? res.data : []);
+        const list = Array.isArray(res.data) ? res.data : [];
+        setProducts(list);
+        setCatalogCache((prev) => {
+          const next = { ...prev };
+          for (const prod of list) {
+            next[prod.templateId] = prod;
+          }
+          return next;
+        });
         setLoadError("");
       })
       .catch((error) => {
@@ -200,6 +210,14 @@ export default function CustomerStorefront() {
       cancelled = true;
     };
   }, [debouncedQuery, selectedCategory]);
+
+  const productByName = useMemo(() => {
+    const map = new Map<string, ProductTemplate>();
+    Object.values(catalogCache).forEach((p) => {
+      map.set(p.templateName, p);
+    });
+    return map;
+  }, [catalogCache]);
 
   const fetchCart = useCallback(async () => {
     const currentToken = localStorage.getItem("token");
@@ -609,32 +627,36 @@ export default function CustomerStorefront() {
             return (
               <Card
                 key={p.templateId}
-                className={`cursor-pointer transition-all duration-200 hover:shadow-lg ${
+                className={`cursor-pointer overflow-hidden p-0 gap-0 transition-all duration-200 hover:shadow-lg ${
                   isSelected
                     ? "border-blue-600 ring-2 ring-blue-200 bg-blue-50/20"
                     : "border-slate-200 hover:border-blue-400"
                 }`}
                 onClick={() => handleSelectProduct(p)}
               >
-                <CardHeader className="pb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                <div className="relative">
+                  <ProductImage
+                    imageUrl={p.imageUrl}
+                    alt={p.templateName}
+                    category={p.category}
+                    className="aspect-[4/3] w-full border-b border-slate-100"
+                  />
+                  {isSelected && (
+                    <span className="absolute top-3 right-3 p-1.5 bg-blue-600 text-white rounded-full shadow-md">
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </div>
+
+                <CardHeader className="p-5">
+                  <div className="mb-2">
+                    <span className="inline-flex text-xs font-semibold px-2.5 py-0.5 rounded bg-slate-100 text-slate-700">
                       {p.category}
                     </span>
-                    {isSelected && (
-                      <span className="p-1 bg-blue-600 text-white rounded-full">
-                        <Check className="h-3.5 w-3.5" />
-                      </span>
-                    )}
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="p-3 bg-blue-100 rounded-lg text-blue-700 shrink-0">
-                      <Package className="h-6 w-6" />
-                    </div>
-                    <CardTitle className="text-lg text-slate-800">{p.templateName}</CardTitle>
-                  </div>
+                  <CardTitle className="text-lg text-slate-800">{p.templateName}</CardTitle>
                   {p.baseSpecs && (
-                    <p className="text-sm text-slate-500 mt-3 leading-relaxed">{p.baseSpecs}</p>
+                    <p className="text-sm text-slate-500 mt-2 leading-relaxed">{p.baseSpecs}</p>
                   )}
                 </CardHeader>
               </Card>
@@ -647,10 +669,23 @@ export default function CustomerStorefront() {
       {selectedProduct && (
         <Card className="bg-white shadow-xl border-blue-100 border-t-4 border-t-blue-600 mb-10">
           <CardContent className="p-8">
-            <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2">
-              Bảng cấu hình gia công:{" "}
-              <span className="text-blue-700">{selectedProduct.templateName}</span>
-            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-6">
+              <ProductImage
+                imageUrl={selectedProduct.imageUrl}
+                alt={selectedProduct.templateName}
+                category={selectedProduct.category}
+                className="h-20 w-28 rounded-lg border border-slate-200 shrink-0"
+              />
+              <div className="min-w-0">
+                <h2 className="text-2xl font-bold text-slate-800">
+                  Bảng cấu hình gia công:{" "}
+                  <span className="text-blue-700">{selectedProduct.templateName}</span>
+                </h2>
+                {selectedProduct.baseSpecs && (
+                  <p className="text-sm text-slate-500 mt-1">{selectedProduct.baseSpecs}</p>
+                )}
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-6">
               <div className="space-y-3">
@@ -692,101 +727,103 @@ export default function CustomerStorefront() {
 
             {/* Kết quả xem trước báo giá */}
             {preview && (
-  <div
-    className={`mb-6 rounded-xl border p-5 ${
-      preview.split
-        ? "border-amber-300 bg-amber-50/70"
-        : "border-blue-200 bg-blue-50/70"
-    }`}
-  >
-    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-      <div className="flex flex-wrap items-center gap-2 font-bold text-slate-800">
-        <Factory className={`h-5 w-5 ${preview.split ? "text-amber-700" : "text-blue-700"}`} />
-        <span>
-          {preview.split
-            ? `Tự động tách đơn sang ${preview.allocations.length} xưởng gia công`
-            : `Xưởng dự kiến: ${preview.allocations[0]?.supplierName}`}
-        </span>
-        {preview.split && (
-          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">
-            Tách đơn
-          </span>
-        )}
-      </div>
-      <span className="text-xs text-slate-600 font-medium">
-        Chưa khóa tồn kho — số liệu có thể thay đổi lúc chốt đơn
-      </span>
-    </div>
+              <div
+                className={`mb-6 rounded-xl border p-5 ${
+                  preview.split
+                    ? "border-amber-300 bg-amber-50/70"
+                    : "border-blue-200 bg-blue-50/70"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="flex flex-wrap items-center gap-2 font-bold text-slate-800">
+                    <Factory
+                      className={`h-5 w-5 ${preview.split ? "text-amber-700" : "text-blue-700"}`}
+                    />
+                    <span>
+                      {preview.split
+                        ? `Tự động tách đơn sang ${preview.allocations.length} xưởng gia công`
+                        : `Xưởng dự kiến: ${preview.allocations[0]?.supplierName}`}
+                    </span>
+                    {preview.split && (
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">
+                        Tách đơn
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs text-slate-600 font-medium">
+                    Chưa khóa tồn kho — số liệu có thể thay đổi lúc chốt đơn
+                  </span>
+                </div>
 
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mb-4">
-      <div className="bg-white rounded-lg p-3 border border-slate-200/80">
-        <div className="text-slate-500 text-xs">
-          {preview.split ? "Đơn giá bình quân" : "Đơn giá nền"}
-        </div>
-        <div className="font-bold text-slate-800 mt-1">
-          {formatCurrency(preview.averageUnitCost)}
-        </div>
-      </div>
-      <div className="bg-white rounded-lg p-3 border border-slate-200/80">
-        <div className="text-slate-500 text-xs">Tổng chi phí dự kiến</div>
-        <div className="font-bold text-blue-700 mt-1">
-          {formatCurrency(preview.totalCost)}
-        </div>
-      </div>
-      <div className="bg-white rounded-lg p-3 border border-slate-200/80">
-        <div className="text-slate-500 text-xs">Giao muộn nhất</div>
-        <div className="font-bold text-slate-800 mt-1">
-          {preview.estimatedLeadTimeDays} ngày (tối đa {preview.maxLeadTimeDays})
-        </div>
-      </div>
-      <div className="bg-white rounded-lg p-3 border border-slate-200/80">
-        <div className="text-slate-500 text-xs">Tổng tồn kho đạt hạn</div>
-        <div className="font-bold text-emerald-700 mt-1">
-          {preview.totalAvailableStock.toLocaleString("vi-VN")} đơn vị
-        </div>
-      </div>
-    </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mb-4">
+                  <div className="bg-white rounded-lg p-3 border border-slate-200/80">
+                    <div className="text-slate-500 text-xs">
+                      {preview.split ? "Đơn giá bình quân" : "Đơn giá nền"}
+                    </div>
+                    <div className="font-bold text-slate-800 mt-1">
+                      {formatCurrency(preview.averageUnitCost)}
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-lg p-3 border border-slate-200/80">
+                    <div className="text-slate-500 text-xs">Tổng chi phí dự kiến</div>
+                    <div className="font-bold text-blue-700 mt-1">
+                      {formatCurrency(preview.totalCost)}
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-lg p-3 border border-slate-200/80">
+                    <div className="text-slate-500 text-xs">Giao muộn nhất</div>
+                    <div className="font-bold text-slate-800 mt-1">
+                      {preview.estimatedLeadTimeDays} ngày (tối đa {preview.maxLeadTimeDays})
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-lg p-3 border border-slate-200/80">
+                    <div className="text-slate-500 text-xs">Tổng tồn kho đạt hạn</div>
+                    <div className="font-bold text-emerald-700 mt-1">
+                      {preview.totalAvailableStock.toLocaleString("vi-VN")} đơn vị
+                    </div>
+                  </div>
+                </div>
 
-    {/* Chi tiết phân bổ từng xưởng */}
-    <div className="overflow-x-auto bg-white rounded-lg border border-slate-200/80">
-      <table className="w-full border-collapse text-left text-xs">
-        <thead>
-          <tr className="border-b border-slate-100 bg-slate-50 text-slate-500 uppercase">
-            <th className="px-3 py-2">Xưởng gia công</th>
-            <th className="px-3 py-2 text-right">SL phân bổ</th>
-            <th className="px-3 py-2 text-right">Tồn khả dụng</th>
-            <th className="px-3 py-2 text-right">Đơn giá</th>
-            <th className="px-3 py-2 text-right">Thành tiền</th>
-            <th className="px-3 py-2 text-right">Hạn giao</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {preview.allocations.map((alloc) => (
-            <tr key={alloc.skuId}>
-              <td className="px-3 py-2 font-medium text-slate-800">
-                {alloc.supplierName}{" "}
-                <span className="text-slate-400">(SKU #{alloc.skuId})</span>
-              </td>
-              <td className="px-3 py-2 text-right font-bold text-blue-700">
-                {alloc.allocatedQuantity}
-              </td>
-              <td className="px-3 py-2 text-right text-emerald-700">
-                {alloc.availableStock}
-              </td>
-              <td className="px-3 py-2 text-right">
-                {formatCurrency(alloc.unitCost)}
-              </td>
-              <td className="px-3 py-2 text-right font-semibold">
-                {formatCurrency(alloc.subtotal)}
-              </td>
-              <td className="px-3 py-2 text-right">{alloc.leadTimeDays} ngày</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </div>
-)}
+                {/* Chi tiết phân bổ từng xưởng */}
+                <div className="overflow-x-auto bg-white rounded-lg border border-slate-200/80">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 bg-slate-50 text-slate-500 uppercase">
+                        <th className="px-3 py-2">Xưởng gia công</th>
+                        <th className="px-3 py-2 text-right">SL phân bổ</th>
+                        <th className="px-3 py-2 text-right">Tồn khả dụng</th>
+                        <th className="px-3 py-2 text-right">Đơn giá</th>
+                        <th className="px-3 py-2 text-right">Thành tiền</th>
+                        <th className="px-3 py-2 text-right">Hạn giao</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {preview.allocations.map((alloc) => (
+                        <tr key={alloc.skuId}>
+                          <td className="px-3 py-2 font-medium text-slate-800">
+                            {alloc.supplierName}{" "}
+                            <span className="text-slate-400">(SKU #{alloc.skuId})</span>
+                          </td>
+                          <td className="px-3 py-2 text-right font-bold text-blue-700">
+                            {alloc.allocatedQuantity}
+                          </td>
+                          <td className="px-3 py-2 text-right text-emerald-700">
+                            {alloc.availableStock}
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            {formatCurrency(alloc.unitCost)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-semibold">
+                            {formatCurrency(alloc.subtotal)}
+                          </td>
+                          <td className="px-3 py-2 text-right">{alloc.leadTimeDays} ngày</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
             {/* Nhóm 3 hành động */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -921,50 +958,75 @@ export default function CustomerStorefront() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {cartItems.map((item) => (
-                        <tr key={item.itemKey} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3.5">
-                            {item.split && (
-                              <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold mb-1">
-                                Tách {item.allocations.length} xưởng
-                              </span>
-                            )}
-                            <div className="space-y-0.5">
-                              {(item.allocations ?? []).map((alloc) => (
-                                <div key={alloc.skuId} className="text-xs text-slate-700">
-                                  <span className="font-medium">{alloc.supplierName}</span>: {alloc.allocatedQuantity} đv ({alloc.leadTimeDays}d)
+                      {cartItems.map((item) => {
+                        const matchedProduct = productByName.get(item.templateName);
+                        const allocations = item.allocations ?? [];
+                        return (
+                          <tr key={item.itemKey} className="hover:bg-slate-50/70">
+                            <td className="px-4 py-3.5">
+                              <div className="flex items-center gap-3">
+                                <ProductImage
+                                  imageUrl={matchedProduct?.imageUrl}
+                                  alt={item.templateName}
+                                  category={matchedProduct?.category}
+                                  className="h-10 w-12 rounded-md border border-slate-200 shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-slate-800">
+                                    {item.templateName}
+                                  </div>
+                                  <div className="text-xs text-slate-500">
+                                    Hạn giao tối đa: {item.maxLeadTimeDays} ngày
+                                  </div>
                                 </div>
-                              ))}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3.5 text-right font-medium text-slate-800">
-                            {item.quantity}
-                          </td>
-                          <td className="px-4 py-3.5 text-right text-slate-700">
-                            <div>{formatCurrency(item.estimatedAverageUnitCost)}</div>
-                            {item.split && <div className="text-[11px] text-slate-400">bình quân</div>}
-                          </td>
-                          <td className="px-4 py-3.5 text-right font-semibold text-indigo-700">
-                            {formatCurrency(item.estimatedTotalCost)}
-                          </td>
-                          <td className="px-4 py-3.5 text-right">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={removingKey === item.itemKey || isCheckingOut}
-                              onClick={() => handleRemoveCartItem(item.itemKey)}
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50 cursor-pointer"
-                            >
-                              {removingKey === item.itemKey ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-4 w-4" />
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5">
+                              {item.split && (
+                                <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold mb-1">
+                                  Tách {allocations.length} xưởng
+                                </span>
                               )}
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
+                              <div className="space-y-0.5">
+                                {allocations.map((alloc) => (
+                                  <div key={alloc.skuId} className="text-xs text-slate-700">
+                                    <span className="font-medium">{alloc.supplierName}</span>:{" "}
+                                    {alloc.allocatedQuantity} đv ({alloc.leadTimeDays}d)
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-right font-medium text-slate-800">
+                              {item.quantity}
+                            </td>
+                            <td className="px-4 py-3.5 text-right text-slate-700">
+                              <div>{formatCurrency(item.estimatedAverageUnitCost)}</div>
+                              {item.split && (
+                                <div className="text-[11px] text-slate-400">bình quân</div>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5 text-right font-semibold text-indigo-700">
+                              {formatCurrency(item.estimatedTotalCost)}
+                            </td>
+                            <td className="px-4 py-3.5 text-right">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={removingKey === item.itemKey || isCheckingOut}
+                                onClick={() => handleRemoveCartItem(item.itemKey)}
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                              >
+                                {removingKey === item.itemKey ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-4 w-4" />
+                                )}
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1049,147 +1111,159 @@ export default function CustomerStorefront() {
             </div>
           ) : (
             <div className="space-y-5 mt-4">
-  
-  {myOrders.map((order) => {
-    const items = order.items ?? [];
-    const templateCounts = items.reduce<Record<number, number>>((acc, i) => {
-      acc[i.templateId] = (acc[i.templateId] ?? 0) + 1;
-      return acc;
-    }, {});
-
-    return (
-      <div
-        key={order.orderId}
-        className="rounded-xl border border-slate-200 overflow-hidden bg-white"
-      >
-        {/* Header đơn hàng cha */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-5 py-3.5 border-b border-slate-200">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-bold text-slate-900 text-base">
-              Đơn #{order.orderId}
-            </span>
-            <StatusBadge status={order.status} />
-            <span className="text-xs text-slate-500">
-              Tạo lúc: {formatDateTime(order.createdAt)}
-            </span>
-          </div>
-          <div className="text-sm">
-            <span className="text-slate-500">Tổng hiệu lực: </span>
-            <span className="font-extrabold text-blue-700">
-              {formatCurrency(order.totalCost)}
-            </span>
-          </div>
-        </div>
-
-        {/* Danh sách Order_Items con */}
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <th className="px-4 py-2.5">Mục</th>
-                <th className="px-4 py-2.5">Thiết bị</th>
-                <th className="px-4 py-2.5">Xưởng gia công</th>
-                <th className="px-4 py-2.5 text-right">SL</th>
-                <th className="px-4 py-2.5 text-right">Đơn giá</th>
-                <th className="px-4 py-2.5 text-right">Thành tiền</th>
-                <th className="px-4 py-2.5">Trạng thái</th>
-                <th className="px-4 py-2.5 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((item) => {
-                const isCancelled = item.itemStatus === "CANCELLED";
-                const canCancel = item.itemStatus === "PENDING";
-                const isSplitItem = templateCounts[item.templateId] > 1;
+              {myOrders.map((order) => {
+                const items = order.items ?? [];
+                const templateCounts = items.reduce<Record<number, number>>((acc, i) => {
+                  acc[i.templateId] = (acc[i.templateId] ?? 0) + 1;
+                  return acc;
+                }, {});
 
                 return (
-                  <tr
-                    key={item.itemId}
-                    className={
-                      isCancelled
-                        ? "bg-slate-50/50 text-slate-400"
-                        : "hover:bg-slate-50/60"
-                    }
+                  <div
+                    key={order.orderId}
+                    className="rounded-xl border border-slate-200 overflow-hidden bg-white"
                   >
-                    <td className="px-4 py-3 font-medium">#{item.itemId}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`font-semibold ${
-                            isCancelled
-                              ? "line-through text-slate-400"
-                              : "text-slate-800"
-                          }`}
-                        >
-                          {item.templateName ?? `Mẫu #${item.templateId}`}
+                    {/* Header đơn hàng cha */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 px-5 py-3.5 border-b border-slate-200">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-bold text-slate-900 text-base">
+                          Đơn #{order.orderId}
                         </span>
-                        {isSplitItem && (
-                          <span className="inline-flex items-center rounded bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px] font-semibold">
-                            Tách lô
-                          </span>
-                        )}
+                        <StatusBadge status={order.status} />
+                        <span className="text-xs text-slate-500">
+                          Tạo lúc: {formatDateTime(order.createdAt)}
+                        </span>
                       </div>
-                      <div className="text-xs text-slate-500">
-                        {item.category ?? "—"}
+                      <div className="text-sm">
+                        <span className="text-slate-500">Tổng hiệu lực: </span>
+                        <span className="font-extrabold text-blue-700">
+                          {formatCurrency(order.totalCost)}
+                        </span>
                       </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium">
-                        {item.supplierName ?? `SKU #${item.skuId}`}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        Giao: {item.leadTimeDays ?? "—"} / {item.maxLeadTimeDays} ngày
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium">
-                      {item.quantity}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {formatCurrency(item.unitCost)}
-                    </td>
-                    <td
-                      className={`px-4 py-3 text-right font-semibold ${
-                        isCancelled
-                          ? "line-through text-slate-400"
-                          : "text-blue-700"
-                      }`}
-                    >
-                      {formatCurrency(item.subtotal)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={item.itemStatus} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {canCancel ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={cancellingItemId === item.itemId}
-                          onClick={() => handleCancelOrderItem(item)}
-                          className="text-red-600 border-red-200 hover:bg-red-50 gap-1 cursor-pointer"
-                        >
-                          {cancellingItemId === item.itemId ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5" />
-                          )}
-                          <span>Hủy</span>
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-slate-400">—</span>
-                      )}
-                    </td>
-                  </tr>
+                    </div>
+
+                    {/* Danh sách Order_Items con */}
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <th className="px-4 py-2.5">Mục</th>
+                            <th className="px-4 py-2.5">Thiết bị</th>
+                            <th className="px-4 py-2.5">Xưởng gia công</th>
+                            <th className="px-4 py-2.5 text-right">SL</th>
+                            <th className="px-4 py-2.5 text-right">Đơn giá</th>
+                            <th className="px-4 py-2.5 text-right">Thành tiền</th>
+                            <th className="px-4 py-2.5">Trạng thái</th>
+                            <th className="px-4 py-2.5 text-right">Thao tác</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {items.map((item) => {
+                            const isCancelled = item.itemStatus === "CANCELLED";
+                            const canCancel = item.itemStatus === "PENDING";
+                            const isSplitItem = templateCounts[item.templateId] > 1;
+                            const orderProduct = catalogCache[item.templateId];
+
+                            return (
+                              <tr
+                                key={item.itemId}
+                                className={
+                                  isCancelled
+                                    ? "bg-slate-50/50 text-slate-400"
+                                    : "hover:bg-slate-50/60"
+                                }
+                              >
+                                <td className="px-4 py-3 font-medium">#{item.itemId}</td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-3">
+                                    <ProductImage
+                                      imageUrl={orderProduct?.imageUrl}
+                                      alt={item.templateName ?? `Mẫu #${item.templateId}`}
+                                      category={item.category ?? orderProduct?.category}
+                                      className={`h-10 w-12 rounded-md border border-slate-200 shrink-0 ${
+                                        isCancelled ? "opacity-50 grayscale" : ""
+                                      }`}
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span
+                                          className={`font-semibold ${
+                                            isCancelled
+                                              ? "line-through text-slate-400"
+                                              : "text-slate-800"
+                                          }`}
+                                        >
+                                          {item.templateName ?? `Mẫu #${item.templateId}`}
+                                        </span>
+                                        {isSplitItem && (
+                                          <span className="inline-flex items-center rounded bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px] font-semibold">
+                                            Tách lô
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-xs text-slate-500">
+                                        {item.category ?? "—"}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="font-medium">
+                                    {item.supplierName ?? `SKU #${item.skuId}`}
+                                  </div>
+                                  <div className="text-xs text-slate-500">
+                                    Giao: {item.leadTimeDays ?? "—"} / {item.maxLeadTimeDays} ngày
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-right font-medium">
+                                  {item.quantity}
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  {formatCurrency(item.unitCost)}
+                                </td>
+                                <td
+                                  className={`px-4 py-3 text-right font-semibold ${
+                                    isCancelled
+                                      ? "line-through text-slate-400"
+                                      : "text-blue-700"
+                                  }`}
+                                >
+                                  {formatCurrency(item.subtotal)}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <StatusBadge status={item.itemStatus} />
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  {canCancel ? (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={cancellingItemId === item.itemId}
+                                      onClick={() => handleCancelOrderItem(item)}
+                                      className="text-red-600 border-red-200 hover:bg-red-50 gap-1 cursor-pointer"
+                                    >
+                                      {cancellingItemId === item.itemId ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <XCircle className="h-3.5 w-3.5" />
+                                      )}
+                                      <span>Hủy</span>
+                                    </Button>
+                                  ) : (
+                                    <span className="text-xs text-slate-400">—</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  })}
-</div>
+            </div>
           )}
         </CardContent>
       </Card>

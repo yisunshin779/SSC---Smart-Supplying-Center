@@ -5,6 +5,7 @@ export interface ProductTemplate {
   templateName: string;
   category: string;
   baseSpecs: string | null;
+  imageUrl?: string | null;
 }
 
 export interface SupplierSKU {
@@ -105,6 +106,7 @@ export interface SupplierCatalogSkuDTO {
   availableStock: number;
   inProductionStock: number;
   leadTimeDays: number;
+  imageUrl?: string | null;
 }
 
 export interface SupplierSkuCreateDTO {
@@ -123,6 +125,7 @@ export interface SupplierProductCreateDTO {
   baseCost: number;
   availableStock: number;
   leadTimeDays: number;
+  imageUrl?: string | null;
 }
 
 export interface SupplierSkuUpdateDTO {
