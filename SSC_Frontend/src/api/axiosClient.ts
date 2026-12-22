@@ -32,16 +32,4 @@ axiosClient.interceptors.response.use(
   }
 );
 
-const handleLogout = async () => {
-  try {
-    await axiosClient.post("/auth/logout");
-  } catch (error) {
-    console.error("Lỗi khi gọi API đăng xuất:", error);
-  } finally {
-    localStorage.removeItem("token");
-    localStorage.removeItem("username");
-    localStorage.removeItem("role");
-    window.location.href = "/login";
-  }
-};
 export default axiosClient;

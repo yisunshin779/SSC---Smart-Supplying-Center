@@ -107,6 +107,7 @@ export interface SupplierCatalogSkuDTO {
   inProductionStock: number;
   leadTimeDays: number;
   imageUrl?: string | null;
+  templateImageUrl?: string | null;
 }
 
 export interface SupplierSkuCreateDTO {
@@ -115,6 +116,7 @@ export interface SupplierSkuCreateDTO {
   baseCost: number;
   availableStock: number;
   leadTimeDays: number;
+  imageUrl?: string | null;
 }
 
 export interface SupplierProductCreateDTO {

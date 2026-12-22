@@ -202,4 +202,10 @@ export const pauseMySku = (skuId: number) => {
   return api.put<SupplierCatalogSkuDTO>(`/supplier/catalog/skus/${skuId}/pause`);
 };
 
+export const updateMySkuImage = (skuId: number, imageUrl: string) =>
+  api.put<SupplierCatalogSkuDTO>(`/supplier/catalog/skus/${skuId}/image`, { imageUrl });
+
+export const deleteMySkuImage = (skuId: number) =>
+  api.delete<SupplierCatalogSkuDTO>(`/supplier/catalog/skus/${skuId}/image`);
+
 export default api;

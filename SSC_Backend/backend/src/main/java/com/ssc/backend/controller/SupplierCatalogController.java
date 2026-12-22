@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -98,5 +99,23 @@ public class SupplierCatalogController {
             @RequestParam("file") MultipartFile file) {
         String imageUrl = imageStorageService.storeProductImage(file);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("imageUrl", imageUrl));
+    }
+
+    // 8. Thêm hoặc thay thế ảnh riêng cho SKU đã có của xưởng
+    @PutMapping("/skus/{skuId}/image")
+    public ResponseEntity<SupplierCatalogSkuDTO> updateSkuImage(
+            Authentication auth,
+            @PathVariable Integer skuId,
+            @RequestBody Map<String, String> body) {
+        String imageUrl = body != null ? body.get("imageUrl") : null;
+        return ResponseEntity.ok(supplierCatalogService.updateSkuImage(auth.getName(), skuId, imageUrl));
+    }
+
+    // 9. Xóa ảnh riêng của SKU (trả về null; nếu là xưởng duy nhất thì đồng bộ xóa ảnh mẫu chung)
+    @DeleteMapping("/skus/{skuId}/image")
+    public ResponseEntity<SupplierCatalogSkuDTO> deleteSkuImage(
+            Authentication auth,
+            @PathVariable Integer skuId) {
+        return ResponseEntity.ok(supplierCatalogService.updateSkuImage(auth.getName(), skuId, null));
     }
 }

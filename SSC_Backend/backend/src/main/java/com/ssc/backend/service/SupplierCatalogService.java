@@ -68,6 +68,7 @@ public class SupplierCatalogService {
         }
         validateSkuTerms(req.getBaseCost(), req.getLeadTimeDays());
         validateInitialStock(req.getAvailableStock());
+        String normalizedImageUrl = normalizeImageUrl(req.getImageUrl());
 
         ProductTemplate template = productTemplateRepository.findById(req.getTemplateId())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -92,6 +93,7 @@ public class SupplierCatalogService {
         sku.setAvailableStock(req.getAvailableStock());
         sku.setInProductionStock(0);
         sku.setLeadTimeDays(req.getLeadTimeDays());
+        sku.setImageUrl(normalizedImageUrl);
 
         return toDTO(supplierSKURepository.save(sku), template);
     }
@@ -145,8 +147,39 @@ public class SupplierCatalogService {
         sku.setAvailableStock(req.getAvailableStock());
         sku.setInProductionStock(0);
         sku.setLeadTimeDays(req.getLeadTimeDays());
+        sku.setImageUrl(normalizedImageUrl);
 
         return toDTO(supplierSKURepository.save(sku), savedTemplate);
+    }
+
+    @Transactional
+    public SupplierCatalogSkuDTO updateSkuImage(
+            String supplierUsername,
+            Integer skuId,
+            String rawImageUrl) {
+        SupplierSKU sku = findOwnedSkuForUpdate(supplierUsername, skuId);
+        String oldSkuImage = trimToNull(sku.getImageUrl());
+        String newSkuImage = normalizeImageUrl(rawImageUrl);
+
+        sku.setImageUrl(newSkuImage);
+        SupplierSKU saved = supplierSKURepository.save(sku);
+
+        ProductTemplate template = productTemplateRepository.findById(saved.getTemplateId()).orElse(null);
+        // Nếu xưởng là nhà cung ứng duy nhất của mẫu, đồng bộ ảnh mẫu chung khi sửa/xóa ảnh đã gắn từ lúc tạo mẫu
+        if (template != null && supplierSKURepository.countByTemplateId(template.getTemplateId()) == 1) {
+            String oldTemplateImage = trimToNull(template.getImageUrl());
+            boolean deletingSyncedImage = (newSkuImage == null
+                    && oldSkuImage != null
+                    && oldSkuImage.equals(oldTemplateImage));
+            boolean updatingSoleImage = (newSkuImage != null
+                    && (oldTemplateImage == null || oldTemplateImage.equals(oldSkuImage)));
+            if (deletingSyncedImage || updatingSoleImage) {
+                template.setImageUrl(newSkuImage);
+                template = productService.saveAndEvictCache(template);
+            }
+        }
+
+        return toDTO(saved, template);
     }
 
     @Transactional
@@ -297,7 +330,8 @@ public class SupplierCatalogService {
         dto.setTemplateName(template != null ? template.getTemplateName() : null);
         dto.setCategory(template != null ? template.getCategory() : null);
         dto.setBaseSpecs(template != null ? template.getBaseSpecs() : null);
-        dto.setImageUrl(template != null ? template.getImageUrl() : null);
+        dto.setImageUrl(sku.getImageUrl());
+        dto.setTemplateImageUrl(template != null ? template.getImageUrl() : null);
         dto.setSupplierName(sku.getSupplierName());
         dto.setSupplierUsername(sku.getSupplierUsername());
         dto.setBaseCost(sku.getBaseCost());

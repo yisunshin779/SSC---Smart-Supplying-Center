@@ -20,4 +20,5 @@ public interface SupplierSKURepository extends JpaRepository<SupplierSKU, Intege
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM SupplierSKU s WHERE s.skuId = :skuId")
     java.util.Optional<SupplierSKU> findByIdForUpdate(@Param("skuId") Integer skuId);
+    long countByTemplateId(Integer templateId);
 }

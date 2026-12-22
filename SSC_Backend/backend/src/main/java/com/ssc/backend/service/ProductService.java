@@ -42,4 +42,9 @@ public class ProductService {
                     || (p.getBaseSpecs() != null && p.getBaseSpecs().toLowerCase().contains(keyword)))
             .toList();
     }
+
+    @CacheEvict(value = "products", allEntries = true)
+    public ProductTemplate saveAndEvictCache(ProductTemplate template) {
+        return productTemplateRepository.save(template);
+    }
 }

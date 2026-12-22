@@ -7,6 +7,8 @@ import {
   registerMySku,
   createMyProductAndSku,
   updateMySkuTerms,
+  updateMySkuImage,
+  deleteMySkuImage,
   adjustMySkuStock,
   pauseMySku,
   uploadProductImage,
@@ -30,6 +32,8 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  ImagePlus,
+  Trash2,
 } from "lucide-react";
 
 type SupplierCatalogTabProps = {
@@ -41,7 +45,7 @@ type BannerMessage = {
   text: string;
 };
 
-type RowAction = "terms" | "stock" | "pause";
+type RowAction = "terms" | "stock" | "pause" | "image";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -60,10 +64,13 @@ export default function SupplierCatalogTab({
   // Form 1: Đăng ký mẫu thiết bị có sẵn trên sàn
   const [selectedTemplateId, setSelectedTemplateId] = useState<number | "">("");
   const [regSupplierName, setRegSupplierName] = useState("");
+  const [regImageUrl, setRegImageUrl] = useState("");
+  const [isUploadingRegImage, setIsUploadingRegImage] = useState(false);
   const [regBaseCost, setRegBaseCost] = useState("15000000");
   const [regStock, setRegStock] = useState("50");
   const [regLeadTime, setRegLeadTime] = useState("10");
   const [isRegistering, setIsRegistering] = useState(false);
+  const regFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Form 2: Đề xuất/đăng mẫu thiết bị mới + tạo luôn SKU khởi tạo
   const [newName, setNewName] = useState("");
@@ -77,6 +84,9 @@ export default function SupplierCatalogTab({
   const [newLeadTime, setNewLeadTime] = useState("10");
   const [isCreatingProduct, setIsCreatingProduct] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Input file ẩn cho từng dòng SKU trong bảng
+  const rowFileInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
   // Trạng thái sửa trực tiếp giá / hạn giao trên từng dòng
   const [editingSkuId, setEditingSkuId] = useState<number | null>(null);
@@ -147,64 +157,105 @@ export default function SupplierCatalogTab({
   );
   const pausedCount = mySkus.filter((s) => (Number(s.availableStock) || 0) === 0).length;
 
-  const validateSkuNumbers = (costRaw: string, stockRaw: string, leadRaw: string) => {
-    const cost = Number(costRaw);
-    const stock = Number(stockRaw);
-    const lead = Number(leadRaw);
+  type SkuValidationResult =
+  | { ok: false; error: string }
+  | { ok: true; cost: number; stock: number; lead: number };
 
-    if (!Number.isFinite(cost) || cost <= 0) {
-      return { error: "Đơn giá gia công phải lớn hơn 0." } as const;
-    }
-    if (!Number.isInteger(stock) || stock < 0) {
-      return { error: "Tồn kho khởi tạo phải là số nguyên lớn hơn hoặc bằng 0." } as const;
-    }
-    if (!Number.isInteger(lead) || lead < 1) {
-      return { error: "Thời gian giao hàng phải là số nguyên tối thiểu 1 ngày." } as const;
-    }
-    return { cost, stock, lead } as const;
-  };
+const validateSkuNumbers = (
+  costRaw: string,
+  stockRaw: string,
+  leadRaw: string
+): SkuValidationResult => {
+  const cost = Number(costRaw);
+  const stock = Number(stockRaw);
+  const lead = Number(leadRaw);
 
-  const resetFileInput = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  };
+  if (!Number.isFinite(cost) || cost <= 0) {
+    return { ok: false, error: "Đơn giá gia công phải lớn hơn 0." };
+  }
+  if (!Number.isInteger(stock) || stock < 0) {
+    return { ok: false, error: "Tồn kho khởi tạo phải là số nguyên lớn hơn hoặc bằng 0." };
+  }
+  if (!Number.isInteger(lead) || lead < 1) {
+    return { ok: false, error: "Thời gian giao hàng phải là số nguyên tối thiểu 1 ngày." };
+  }
+  return { ok: true, cost, stock, lead };
+};
 
-  const handleClearNewImage = () => {
-    setNewImageUrl("");
-    resetFileInput();
-  };
-
-  const handleUploadNewImage = async (file: File | null) => {
-    if (!file) return;
-
+  const validateAndUploadFile = async (file: File): Promise<string | null> => {
     if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type)) {
       setMessage({
         type: "error",
         text: "Chỉ chấp nhận file ảnh định dạng PNG, JPEG hoặc WebP.",
       });
-      resetFileInput();
-      return;
+      return null;
     }
-
     if (file.size > MAX_IMAGE_BYTES) {
       setMessage({
         type: "error",
         text: "Dung lượng ảnh tối đa là 5MB.",
       });
-      resetFileInput();
-      return;
+      return null;
     }
 
+    const res = await uploadProductImage(file);
+    return res.data.imageUrl;
+  };
+
+  const resetInputEl = (el: HTMLInputElement | null) => {
+    if (el) el.value = "";
+  };
+
+  const handleClearRegImage = () => {
+    setRegImageUrl("");
+    resetInputEl(regFileInputRef.current);
+  };
+
+  const handleUploadRegImage = async (file: File | null) => {
+    if (!file) return;
+    setIsUploadingRegImage(true);
+    setMessage({ type: "", text: "" });
+    try {
+      const uploadedUrl = await validateAndUploadFile(file);
+      if (uploadedUrl) {
+        setRegImageUrl(uploadedUrl);
+        setMessage({
+          type: "success",
+          text: "Đã tải ảnh riêng cho đăng ký SKU.",
+        });
+      }
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: getApiErrorMessage(
+          error,
+          "Không thể tải ảnh lên (chỉ nhận PNG/JPEG/WebP ≤ 5MB)."
+        ),
+      });
+    } finally {
+      setIsUploadingRegImage(false);
+      resetInputEl(regFileInputRef.current);
+    }
+  };
+
+  const handleClearNewImage = () => {
+    setNewImageUrl("");
+    resetInputEl(fileInputRef.current);
+  };
+
+  const handleUploadNewImage = async (file: File | null) => {
+    if (!file) return;
     setIsUploadingImage(true);
     setMessage({ type: "", text: "" });
     try {
-      const res = await uploadProductImage(file);
-      setNewImageUrl(res.data.imageUrl);
-      setMessage({
-        type: "success",
-        text: "Đã tải ảnh sản phẩm lên máy chủ.",
-      });
+      const uploadedUrl = await validateAndUploadFile(file);
+      if (uploadedUrl) {
+        setNewImageUrl(uploadedUrl);
+        setMessage({
+          type: "success",
+          text: "Đã tải ảnh sản phẩm lên máy chủ.",
+        });
+      }
     } catch (error) {
       setMessage({
         type: "error",
@@ -215,7 +266,56 @@ export default function SupplierCatalogTab({
       });
     } finally {
       setIsUploadingImage(false);
-      resetFileInput();
+      resetInputEl(fileInputRef.current);
+    }
+  };
+
+  const handleRowImageUpload = async (sku: SupplierCatalogSkuDTO, file: File | null) => {
+    if (!file) return;
+    setBusyRow({ skuId: sku.skuId, action: "image" });
+    setMessage({ type: "", text: "" });
+    try {
+      const uploadedUrl = await validateAndUploadFile(file);
+      if (!uploadedUrl) return;
+      await updateMySkuImage(sku.skuId, uploadedUrl);
+      setMessage({
+        type: "success",
+        text: `Đã cập nhật ảnh riêng cho SKU-${sku.skuId}.`,
+      });
+      await fetchCatalog();
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: getApiErrorMessage(error, "Không thể cập nhật ảnh cho SKU này."),
+      });
+    } finally {
+      setBusyRow(null);
+      resetInputEl(rowFileInputRefs.current[sku.skuId] ?? null);
+    }
+  };
+
+  const handleRowImageDelete = async (sku: SupplierCatalogSkuDTO) => {
+    const confirmed = window.confirm(
+      `Xóa ảnh riêng của SKU-${sku.skuId} (${sku.templateName ?? `Mẫu #${sku.templateId}`})?`
+    );
+    if (!confirmed) return;
+
+    setBusyRow({ skuId: sku.skuId, action: "image" });
+    setMessage({ type: "", text: "" });
+    try {
+      await deleteMySkuImage(sku.skuId);
+      setMessage({
+        type: "success",
+        text: `Đã xóa ảnh riêng của SKU-${sku.skuId}.`,
+      });
+      await fetchCatalog();
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: getApiErrorMessage(error, "Không thể xóa ảnh của SKU này."),
+      });
+    } finally {
+      setBusyRow(null);
     }
   };
 
@@ -224,17 +324,19 @@ export default function SupplierCatalogTab({
     if (selectedTemplateId === "") return;
 
     const checked = validateSkuNumbers(regBaseCost, regStock, regLeadTime);
-    if ("error" in checked) {
-      setMessage({ type: "error", text: checked.error });
-      return;
+    if (!checked.ok) {
+        setMessage({ type: "error", text: checked.error });
+        return;
     }
 
     setIsRegistering(true);
     setMessage({ type: "", text: "" });
     try {
       const trimmedSupplierName = regSupplierName.trim();
+      const trimmedImageUrl = regImageUrl.trim();
       const res = await registerMySku({
         templateId: Number(selectedTemplateId),
+        ...(trimmedImageUrl ? { imageUrl: trimmedImageUrl } : {}),
         ...(needsSupplierName && trimmedSupplierName
           ? { supplierName: trimmedSupplierName }
           : {}),
@@ -242,6 +344,7 @@ export default function SupplierCatalogTab({
         availableStock: checked.stock,
         leadTimeDays: checked.lead,
       });
+      handleClearRegImage();
       setMessage({
         type: "success",
         text: `Đã đăng ký cung ứng "${res.data.templateName ?? `Mẫu #${res.data.templateId}`}" (SKU-${res.data.skuId}).`,
@@ -273,7 +376,7 @@ export default function SupplierCatalogTab({
     }
 
     const checked = validateSkuNumbers(newBaseCost, newStock, newLeadTime);
-    if ("error" in checked) {
+    if (!checked.ok) {
       setMessage({ type: "error", text: checked.error });
       return;
     }
@@ -495,7 +598,7 @@ export default function SupplierCatalogTab({
               <span>Đăng ký cung ứng mẫu có sẵn</span>
             </CardTitle>
             <p className="text-xs text-slate-500 mt-1">
-              Dùng chung mẫu trên sàn để tham gia cạnh tranh giá và tách đơn tự động giữa các xưởng
+              Dùng chung mẫu trên sàn để tham gia cạnh tranh giá và tách đơn; có thể tải ảnh riêng cho lô của xưởng
             </p>
           </CardHeader>
           <CardContent className="pt-5">
@@ -539,6 +642,56 @@ export default function SupplierCatalogTab({
                           {selectedTemplate.baseSpecs || "—"}
                         </div>
                       </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Upload ảnh riêng khi đăng ký mẫu có sẵn */}
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold uppercase text-slate-600">
+                    Ảnh riêng của xưởng (tùy chọn — PNG/JPG/WebP ≤ 5MB hoặc dán URL)
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Input
+                      placeholder="/uploads/products/... hoặc https://..."
+                      value={regImageUrl}
+                      onChange={(e) => setRegImageUrl(e.target.value)}
+                    />
+                    <Input
+                      ref={regFileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={isUploadingRegImage}
+                      onChange={(e) => handleUploadRegImage(e.target.files?.[0] ?? null)}
+                      className="sm:w-56 cursor-pointer"
+                    />
+                  </div>
+
+                  {isUploadingRegImage && (
+                    <p className="flex items-center gap-1.5 text-xs text-blue-600 font-medium">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Đang tải ảnh lên máy chủ...</span>
+                    </p>
+                  )}
+
+                  {regImageUrl.trim() && (
+                    <div className="flex items-start gap-3 pt-1">
+                      <ProductImage
+                        imageUrl={regImageUrl}
+                        alt="Xem trước ảnh riêng SKU"
+                        category={selectedTemplate?.category}
+                        className="aspect-[4/3] w-40 rounded-lg border border-slate-200 shrink-0"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleClearRegImage}
+                        className="h-8 text-xs text-slate-600 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5 mr-1" />
+                        Gỡ ảnh
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -603,7 +756,7 @@ export default function SupplierCatalogTab({
 
                 <Button
                   type="submit"
-                  disabled={isRegistering || selectedTemplateId === ""}
+                  disabled={isRegistering || isUploadingRegImage || selectedTemplateId === ""}
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
                 >
                   {isRegistering ? (
@@ -802,7 +955,7 @@ export default function SupplierCatalogTab({
               Danh sách Sản phẩm & Tồn kho của xưởng
             </CardTitle>
             <p className="text-xs text-slate-500 mt-1">
-              Sửa giá/hạn giao tách biệt hoàn toàn với điều chỉnh tồn kho (+/− delta) để chống ghi đè khi có đơn đồng thời
+              Mỗi SKU quản lý ảnh riêng độc lập; sửa giá/hạn giao tách biệt hoàn toàn với điều chỉnh tồn kho (+/− delta)
             </p>
           </div>
           <Button
@@ -834,7 +987,7 @@ export default function SupplierCatalogTab({
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
                     <th className="px-4 py-3">SKU</th>
-                    <th className="px-4 py-3">Thiết bị</th>
+                    <th className="px-4 py-3">Thiết bị & Ảnh riêng</th>
                     <th className="px-4 py-3 text-right">Đơn giá</th>
                     <th className="px-4 py-3 text-right">Hạn giao</th>
                     <th className="px-4 py-3 text-right">Khả dụng / Đang SX</th>
@@ -847,7 +1000,10 @@ export default function SupplierCatalogTab({
                     const isEditing = editingSkuId === sku.skuId;
                     const isPaused = sku.availableStock === 0;
                     const isRowBusy = busyRow?.skuId === sku.skuId;
+                    const isImageBusy = isRowBusy && busyRow?.action === "image";
                     const customDelta = customDeltaBySku[sku.skuId] ?? "";
+                    const hasCustomImage = Boolean(sku.imageUrl?.trim());
+                    const displayImageUrl = hasCustomImage ? sku.imageUrl : sku.templateImageUrl;
 
                     return (
                       <tr
@@ -864,19 +1020,79 @@ export default function SupplierCatalogTab({
                         </td>
 
                         <td className="px-4 py-4">
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-start gap-3">
                             <ProductImage
-                              imageUrl={sku.imageUrl}
+                              imageUrl={displayImageUrl}
                               alt={sku.templateName ?? `Mẫu #${sku.templateId}`}
                               category={sku.category}
-                              className="h-10 w-12 rounded-md border border-slate-200 shrink-0"
+                              className="h-12 w-16 rounded-md border border-slate-200 shrink-0"
                             />
                             <div className="min-w-0">
-                              <div className="font-semibold text-slate-800">
-                                {sku.templateName ?? `Mẫu #${sku.templateId}`}
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-semibold text-slate-800">
+                                  {sku.templateName ?? `Mẫu #${sku.templateId}`}
+                                </span>
+                                {hasCustomImage ? (
+                                  <span className="rounded bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 text-[10px] font-semibold">
+                                    Ảnh riêng
+                                  </span>
+                                ) : sku.templateImageUrl ? (
+                                  <span className="rounded bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold">
+                                    Ảnh mẫu sàn
+                                  </span>
+                                ) : (
+                                  <span className="rounded bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold">
+                                    Chưa có ảnh
+                                  </span>
+                                )}
                               </div>
-                              <div className="text-xs text-slate-500">
+                              <div className="text-xs text-slate-500 mt-0.5">
                                 {sku.category ?? "—"} • Template #{sku.templateId}
+                              </div>
+
+                              {/* Nút Thêm / Đổi / Xóa ảnh ngay trên từng SKU */}
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                <input
+                                  ref={(el) => {
+                                    rowFileInputRefs.current[sku.skuId] = el;
+                                  }}
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp"
+                                  className="hidden"
+                                  disabled={isRowBusy}
+                                  onChange={(e) =>
+                                    handleRowImageUpload(sku, e.target.files?.[0] ?? null)
+                                  }
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={isRowBusy}
+                                  onClick={() => rowFileInputRefs.current[sku.skuId]?.click()}
+                                  className="h-7 px-2 text-xs text-blue-700 border-blue-200 hover:bg-blue-50 cursor-pointer"
+                                >
+                                  {isImageBusy ? (
+                                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                                  ) : (
+                                    <ImagePlus className="h-3 w-3 mr-1" />
+                                  )}
+                                  {hasCustomImage ? "Đổi ảnh" : "Thêm ảnh"}
+                                </Button>
+
+                                {hasCustomImage && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={isRowBusy}
+                                    onClick={() => handleRowImageDelete(sku)}
+                                    className="h-7 px-2 text-xs text-red-600 border-red-200 hover:bg-red-50 cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3 w-3 mr-1" />
+                                    Xóa ảnh
+                                  </Button>
+                                )}
                               </div>
                             </div>
                           </div>

@@ -18,4 +18,5 @@ public class SupplierCatalogSkuDTO {
     private Integer inProductionStock;
     private Integer leadTimeDays;
     private String imageUrl;
+    private String templateImageUrl;
 }
