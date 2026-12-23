@@ -32,5 +32,5 @@ mailpit:
     image: axllent/mailpit:latest
     container_name: ssc-mailpit
     ports:
-      - "1025:1025"   # SMTP cho Spring Boot
-      - "8025:8025"   # Giao diện đọc mail trên trình duyệt
+      - "1025:1025"
+      - "8025:8025"
