@@ -14,6 +14,8 @@ import SystemAdminDashboard from "./pages/SystemAdminDashboard";
 import SupplierDashboard from "./pages/SupplierDashboard";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ProfilePage from "./pages/ProfilePage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import axiosClient from "./api/axiosClient";
@@ -145,7 +147,7 @@ function AppContent() {
       {/* Vùng không gian hiển thị của từng phân hệ */}
       <main className="min-h-screen bg-slate-50">
         <Routes>
-          {/* Chặn truy cập lại trang Login/Register nếu đã đăng nhập */}
+          {/* Chặn truy cập lại các trang Login/Register/OTP/Quên mật khẩu nếu đã đăng nhập */}
           <Route
             path="/login"
             element={token ? <Navigate to="/" replace /> : <LoginPage />}
@@ -153,6 +155,14 @@ function AppContent() {
           <Route
             path="/register"
             element={token ? <Navigate to="/" replace /> : <RegisterPage />}
+          />
+          <Route
+            path="/verify-email"
+            element={token ? <Navigate to="/" replace /> : <VerifyEmailPage />}
+          />
+          <Route
+            path="/forgot-password"
+            element={token ? <Navigate to="/" replace /> : <ForgotPasswordPage />}
           />
 
           <Route path="/" element={<CustomerStorefront />} />

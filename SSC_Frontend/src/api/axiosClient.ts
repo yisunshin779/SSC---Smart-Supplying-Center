@@ -1,5 +1,25 @@
 import axios from 'axios';
 
+// Khớp tường minh với PUBLIC_AUTH_PATHS trong JwtAuthenticationFilter.java
+const PUBLIC_AUTH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/logout',
+  '/auth/verify-email',
+  '/auth/resend-verification-otp',
+  '/auth/forgot-password',
+  '/auth/verify-reset-otp',
+  '/auth/reset-password',
+] as const;
+
+function isPublicAuthRequest(url?: string): boolean {
+  if (!url) return false;
+  const path = url.split('?')[0];
+  return PUBLIC_AUTH_PATHS.some(
+    (authPath) => path === authPath || path.endsWith(authPath)
+  );
+}
+
 const axiosClient = axios.create({
   baseURL: 'http://localhost:8080/api',
   headers: {
@@ -7,11 +27,14 @@ const axiosClient = axios.create({
   },
 });
 
-// Tự động gắn JWT vào mỗi request gửi đi
+// Tự động gắn JWT vào request (tránh đính token cũ vào các API auth/OTP công khai, nhưng giữ lại cho /auth/logout)
 axiosClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
-    if (token) {
+    const path = config.url ? config.url.split('?')[0] : '';
+    const isLogout = path.endsWith('/auth/logout');
+
+    if (token && (!isPublicAuthRequest(config.url) || isLogout)) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
@@ -24,28 +47,25 @@ axiosClient.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     const data = error.response?.data as
-      | { code?: string; error?: string }
+      | { code?: string; error?: string; email?: string }
       | undefined;
-    const requestUrl = String(error.config?.url || '');
 
-    const isAuthAction =
-      requestUrl.includes('/auth/login') ||
-      requestUrl.includes('/auth/register') ||
-      requestUrl.includes('/auth/logout');
+    const isAuthAction = isPublicAuthRequest(error.config?.url);
+    const isDisabled = status === 403 && data?.code === 'ACCOUNT_DISABLED';
+    const isEmailNotVerified =
+      status === 403 && data?.code === 'EMAIL_NOT_VERIFIED';
+    const isBlockedAccount = isDisabled || isEmailNotVerified;
 
-    const isAccountDisabled =
-      status === 403 && data?.code === 'ACCOUNT_DISABLED';
-
-    if (!isAuthAction && (status === 401 || isAccountDisabled)) {
+    if (!isAuthAction && (status === 401 || isBlockedAccount)) {
       localStorage.removeItem('token');
       localStorage.removeItem('username');
       localStorage.removeItem('role');
 
-      if (isAccountDisabled) {
-        sessionStorage.setItem(
-          'auth_notice',
-          data?.error || 'Tài khoản đã bị khóa. Vui lòng liên hệ hệ thống.'
-        );
+      if (isBlockedAccount) {
+        const fallbackMessage = isEmailNotVerified
+          ? 'Tài khoản chưa xác thực email. Vui lòng nhập mã OTP 6 chữ số để kích hoạt.'
+          : 'Tài khoản đã bị khóa. Vui lòng liên hệ hệ thống.';
+        sessionStorage.setItem('auth_notice', data?.error || fallbackMessage);
       }
 
       if (window.location.pathname !== '/login') {

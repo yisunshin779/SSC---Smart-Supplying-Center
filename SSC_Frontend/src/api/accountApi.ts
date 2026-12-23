@@ -11,6 +11,7 @@ export interface AccountProfile {
   email: string | null;
   role: AccountRole;
   enabled: boolean;
+  emailVerified: boolean;
   createdAt: string | null;
 }
 

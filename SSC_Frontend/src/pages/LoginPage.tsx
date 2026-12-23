@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import axiosClient from '../api/axiosClient';
 import { extractApiError } from '../api/accountApi';
 
@@ -13,10 +14,12 @@ export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  // Nhận thông báo từ axiosClient khi tài khoản bị khóa giữa phiên làm việc
+  // Nhận thông báo từ axiosClient khi tài khoản bị khóa hoặc chưa xác thực giữa phiên làm việc
   useEffect(() => {
     const notice = sessionStorage.getItem('auth_notice');
     if (notice) {
@@ -28,6 +31,8 @@ export default function LoginPage() {
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    setNeedsVerification(false);
+    setUnverifiedEmail('');
 
     const trimmedUsername = username.trim();
     if (!trimmedUsername || !password) {
@@ -56,6 +61,17 @@ export default function LoginPage() {
         navigate('/', { replace: true });
       }
     } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const status = err.response?.status;
+        const data = err.response?.data as
+          | { code?: string; email?: string; error?: string }
+          | undefined;
+        if (status === 403 && data?.code === 'EMAIL_NOT_VERIFIED') {
+          setNeedsVerification(true);
+          setUnverifiedEmail(data.email || '');
+        }
+      }
+
       setError(
         extractApiError(
           err,
@@ -67,6 +83,15 @@ export default function LoginPage() {
     }
   };
 
+  const handleGoVerify = () => {
+    const target = unverifiedEmail
+      ? `/verify-email?email=${encodeURIComponent(unverifiedEmail)}`
+      : '/verify-email';
+    navigate(target, {
+      state: { email: unverifiedEmail, sentJustNow: false },
+    });
+  };
+
   return (
     <div className="flex items-center justify-center py-16 px-4">
       <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md border border-slate-200">
@@ -76,7 +101,16 @@ export default function LoginPage() {
 
         {error && (
           <div className="mb-4 p-3 rounded bg-red-50 border border-red-200 text-red-600 text-sm">
-            {error}
+            <div>{error}</div>
+            {needsVerification && (
+              <button
+                type="button"
+                onClick={handleGoVerify}
+                className="mt-2 block text-blue-700 font-semibold hover:underline cursor-pointer"
+              >
+                Nhập mã OTP / Gửi lại mã xác thực →
+              </button>
+            )}
           </div>
         )}
 
@@ -100,12 +134,20 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label
-              htmlFor="login-password"
-              className="block text-sm font-medium text-slate-700 mb-1"
-            >
-              Mật khẩu
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label
+                htmlFor="login-password"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Mật khẩu
+              </label>
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-blue-600 hover:underline"
+              >
+                Quên mật khẩu?
+              </Link>
+            </div>
             <input
               id="login-password"
               type="password"

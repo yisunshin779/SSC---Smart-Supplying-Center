@@ -1,10 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axiosClient from "../api/axiosClient";
 import { extractApiError, type CreatableRole } from "../api/accountApi";
 
 const USERNAME_REGEX = /^[a-zA-Z0-9._-]{3,50}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+interface RegisterResponse {
+  message?: string;
+  username?: string;
+  email?: string;
+  requiresVerification?: boolean;
+}
 
 export default function RegisterPage() {
   const [username, setUsername] = useState("");
@@ -14,24 +21,13 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [role, setRole] = useState<CreatableRole>("ROLE_CUSTOMER");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
-  const redirectTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (redirectTimerRef.current !== null) {
-        window.clearTimeout(redirectTimerRef.current);
-      }
-    };
-  }, []);
 
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
-    setSuccess("");
 
     const trimmedUsername = username.trim();
     const trimmedFullName = fullName.trim();
@@ -68,7 +64,7 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      const res = await axiosClient.post<string>("/auth/register", {
+      const res = await axiosClient.post<RegisterResponse>("/auth/register", {
         username: trimmedUsername,
         fullName: trimmedFullName || null,
         email: normalizedEmail,
@@ -76,15 +72,11 @@ export default function RegisterPage() {
         role,
       });
 
-      const message =
-        typeof res.data === "string" && res.data.trim()
-          ? res.data
-          : "Đăng ký tài khoản thành công!";
-      setSuccess(message);
-
-      redirectTimerRef.current = window.setTimeout(() => {
-        navigate("/login", { replace: true });
-      }, 1500);
+      const targetEmail = res.data?.email || normalizedEmail;
+      navigate(`/verify-email?email=${encodeURIComponent(targetEmail)}`, {
+        replace: true,
+        state: { email: targetEmail, sentJustNow: true },
+      });
     } catch (err) {
       setError(
         extractApiError(
@@ -107,12 +99,6 @@ export default function RegisterPage() {
         {error && (
           <div className="mb-4 p-3 rounded bg-red-50 border border-red-200 text-red-600 text-sm">
             {error}
-          </div>
-        )}
-
-        {success && (
-          <div className="mb-4 p-3 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">
-            {success} Đang chuyển sang trang đăng nhập...
           </div>
         )}
 
@@ -159,7 +145,7 @@ export default function RegisterPage() {
               htmlFor="register-email"
               className="block text-sm font-medium text-slate-700 mb-1"
             >
-              Email khôi phục mật khẩu *
+              Email xác thực & khôi phục mật khẩu *
             </label>
             <input
               id="register-email"
@@ -172,6 +158,9 @@ export default function RegisterPage() {
               placeholder="ten@example.com"
               className="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <p className="mt-1 text-xs text-slate-500">
+              Hệ thống sẽ gửi mã OTP 6 chữ số tới email này để kích hoạt tài khoản.
+            </p>
           </div>
 
           <div>
@@ -230,10 +219,10 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={loading || Boolean(success)}
+            disabled={loading}
             className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold rounded transition-colors cursor-pointer"
           >
-            {loading ? "Đang xử lý..." : "Đăng ký"}
+            {loading ? "Đang gửi mã OTP..." : "Đăng ký"}
           </button>
         </form>
 
