@@ -22,12 +22,37 @@ axiosClient.interceptors.request.use(
 axiosClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const status = error.response?.status;
+    const data = error.response?.data as
+      | { code?: string; error?: string }
+      | undefined;
+    const requestUrl = String(error.config?.url || '');
+
+    const isAuthAction =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/register') ||
+      requestUrl.includes('/auth/logout');
+
+    const isAccountDisabled =
+      status === 403 && data?.code === 'ACCOUNT_DISABLED';
+
+    if (!isAuthAction && (status === 401 || isAccountDisabled)) {
       localStorage.removeItem('token');
       localStorage.removeItem('username');
       localStorage.removeItem('role');
-      window.location.href = '/login';
+
+      if (isAccountDisabled) {
+        sessionStorage.setItem(
+          'auth_notice',
+          data?.error || 'Tài khoản đã bị khóa. Vui lòng liên hệ hệ thống.'
+        );
+      }
+
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
     }
+
     return Promise.reject(error);
   }
 );

@@ -14,12 +14,13 @@ import SystemAdminDashboard from "./pages/SystemAdminDashboard";
 import SupplierDashboard from "./pages/SupplierDashboard";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import ProfilePage from "./pages/ProfilePage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import axiosClient from "./api/axiosClient";
 
 const ROLE_BADGE: Record<string, { label: string; className: string }> = {
   ROLE_ADMIN: {
-    label: "Admin",
+    label: "Hệ thống",
     className: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
   },
   ROLE_SUPPLIER: {
@@ -85,8 +86,8 @@ function AppContent() {
           <NavLink to="/supplier" className={navLinkClass("text-orange-400")}>
             🏭 Nhà cung ứng
             {role !== "ROLE_SUPPLIER" && (
-                <span className="text-xs opacity-60">🔒</span>
-           )}
+              <span className="text-xs opacity-60">🔒</span>
+            )}
           </NavLink>
         </div>
 
@@ -106,6 +107,13 @@ function AppContent() {
                   </span>
                 )}
               </div>
+
+              <Link
+                to="/profile"
+                className="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 px-3 py-1.5 rounded transition-colors"
+              >
+                👤 Hồ sơ
+              </Link>
 
               <button
                 onClick={handleLogout}
@@ -149,7 +157,19 @@ function AppContent() {
 
           <Route path="/" element={<CustomerStorefront />} />
 
-          {/* Chỉ cho phép ROLE_ADMIN */}
+          {/* Hồ sơ cá nhân & đổi mật khẩu (cả 3 vai trò) */}
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute
+                allowedRoles={["ROLE_CUSTOMER", "ROLE_SUPPLIER", "ROLE_ADMIN"]}
+              >
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Chỉ cho phép ROLE_ADMIN (Hệ thống) */}
           <Route
             path="/admin"
             element={
