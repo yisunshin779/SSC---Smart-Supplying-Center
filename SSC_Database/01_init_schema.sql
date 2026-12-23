@@ -118,6 +118,10 @@ BEGIN
 END
 GO
 
+USE ssc_database;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = 'IX_OrderItems_OrderId' AND object_id = OBJECT_ID('dbo.Order_Items')
@@ -129,4 +133,24 @@ IF NOT EXISTS (
     WHERE name = 'IX_OrderItems_SkuId' AND object_id = OBJECT_ID('dbo.Order_Items')
 )
     CREATE INDEX IX_OrderItems_SkuId ON dbo.Order_Items(SKU_ID);
+GO
+
+USE ssc_database;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- Kiểm tra trước: đảm bảo hiện chỉ có đúng 1 tài khoản ROLE_ADMIN
+SELECT id, username, role, email
+FROM dbo.Accounts
+WHERE role = 'ROLE_ADMIN';
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'ux_accounts_single_admin' AND object_id = OBJECT_ID('dbo.Accounts')
+)
+    CREATE UNIQUE INDEX ux_accounts_single_admin
+    ON dbo.Accounts (role)
+    WHERE role = 'ROLE_ADMIN';
 GO
