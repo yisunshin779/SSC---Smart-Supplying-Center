@@ -41,7 +41,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         "/api/auth/login",
                         "/api/auth/register",
-                        "/api/auth/logout"
+                        "/api/auth/logout",
+                        "/api/auth/verify-email",
+                        "/api/auth/resend-verification-otp",
+                        "/api/auth/forgot-password",
+                        "/api/auth/verify-reset-otp",
+                        "/api/auth/reset-password"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                 .requestMatchers("/error").permitAll()

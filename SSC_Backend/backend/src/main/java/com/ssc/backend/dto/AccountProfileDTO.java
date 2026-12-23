@@ -11,7 +11,8 @@ public record AccountProfileDTO(
         String email,
         String role,
         boolean enabled,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        boolean emailVerified
 ) {
     public static AccountProfileDTO from(Account a) {
         return new AccountProfileDTO(
@@ -21,7 +22,8 @@ public record AccountProfileDTO(
                 a.getEmail(),
                 a.getRole(),
                 a.isEnabled(),
-                a.getCreatedAt()
+                a.getCreatedAt(),
+                a.isEmailVerified()
         );
     }
 }
