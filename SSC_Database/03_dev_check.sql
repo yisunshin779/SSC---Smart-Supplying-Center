@@ -130,3 +130,43 @@ SELECT id, username, role, email, enabled, email_verified
 FROM dbo.Accounts
 ORDER BY id;
 GO
+
+USE ssc_database;
+SELECT id, username, role, email, enabled, email_verified
+FROM dbo.Accounts
+ORDER BY id;
+
+BEGIN TRY
+    BEGIN TRAN;
+
+    -- Gỡ email khỏi tài khoản ROLE_CUSTOMER đang chiếm giữ
+    UPDATE dbo.Accounts
+    SET email = NULL
+    WHERE email = N'anhuydao77@gmail.com'
+      AND role = 'ROLE_CUSTOMER';
+
+    -- Gán lại email và xác nhận đã xác thực cho admin_ssc
+    UPDATE dbo.Accounts
+    SET email = N'anhuydao77@gmail.com',
+        email_verified = 1
+    WHERE username = N'admin_ssc'
+      AND role = 'ROLE_ADMIN';
+
+    IF @@ROWCOUNT = 0
+        THROW 50001, N'Không tìm thấy tài khoản ROLE_ADMIN có username là admin_ssc.', 1;
+
+    COMMIT TRAN;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRAN;
+    THROW;
+END CATCH;
+GO
+
+-- Đối chiếu lại toàn bộ thay đổi
+SELECT id, username, role, email, enabled, email_verified
+FROM dbo.Accounts
+WHERE role = 'ROLE_ADMIN'
+   OR username = N'admin_ssc'
+   OR email = N'anhuydao77@gmail.com';
+GO

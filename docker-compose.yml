@@ -24,13 +24,13 @@ services:
       - ssc-db
       - ssc-cache
 
-volumes:
-  ssc-sqlserver-data:
-    driver: local
-
-mailpit:
+  mailpit:
     image: axllent/mailpit:latest
     container_name: ssc-mailpit
     ports:
       - "1025:1025"
       - "8025:8025"
+
+volumes:
+  ssc-sqlserver-data:
+    driver: local
