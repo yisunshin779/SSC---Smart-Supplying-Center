@@ -70,3 +70,47 @@ JOIN sys.tables t ON i.object_id = t.object_id
 WHERE i.name IS NOT NULL
 ORDER BY t.name, i.name;
 GO
+
+USE ssc_database;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+IF COL_LENGTH('dbo.Accounts', 'email') IS NULL
+    ALTER TABLE dbo.Accounts ADD email NVARCHAR(255) NULL;
+
+IF COL_LENGTH('dbo.Accounts', 'full_name') IS NULL
+    ALTER TABLE dbo.Accounts ADD full_name NVARCHAR(120) NULL;
+
+IF COL_LENGTH('dbo.Accounts', 'enabled') IS NULL
+    ALTER TABLE dbo.Accounts
+        ADD enabled BIT NOT NULL CONSTRAINT DF_Accounts_Enabled DEFAULT 1;
+
+IF COL_LENGTH('dbo.Accounts', 'created_at') IS NULL
+    ALTER TABLE dbo.Accounts
+        ADD created_at DATETIME2 NOT NULL CONSTRAINT DF_Accounts_CreatedAt DEFAULT GETDATE();
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'ux_accounts_email_not_null' AND object_id = OBJECT_ID('dbo.Accounts')
+)
+    CREATE UNIQUE INDEX ux_accounts_email_not_null
+    ON dbo.Accounts (email)
+    WHERE email IS NOT NULL;
+GO
+
+-- Gán email cho admin (kiểm tra trước nếu username admin khác 'admin')
+UPDATE dbo.Accounts
+SET email = N'anhuydao77@gmail.com'
+WHERE role = 'ROLE_ADMIN'
+  AND username = N'admin'
+  AND NOT EXISTS (
+      SELECT 1 FROM dbo.Accounts WHERE email = N'anhuydao77@gmail.com'
+  );
+GO
+
+SELECT id, username, full_name, role, email, enabled, created_at
+FROM dbo.Accounts
+ORDER BY id;
+GO
