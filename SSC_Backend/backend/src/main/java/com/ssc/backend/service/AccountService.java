@@ -27,6 +27,8 @@ public class AccountService {
             Pattern.compile("^[a-zA-Z0-9._-]{3,50}$");
     private static final Set<String> VALID_ROLES =
             Set.of("ROLE_CUSTOMER", "ROLE_SUPPLIER", "ROLE_ADMIN");
+    private static final Set<String> CREATABLE_ROLES =
+        Set.of("ROLE_CUSTOMER", "ROLE_SUPPLIER");
 
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
@@ -151,18 +153,16 @@ public class AccountService {
         if (role != null) {
             role = role.toUpperCase(Locale.ROOT);
         }
-        if (role == null || !VALID_ROLES.contains(role)) {
+        if ("ROLE_ADMIN".equals(role)) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Vai trò phải là ROLE_CUSTOMER, ROLE_SUPPLIER hoặc ROLE_ADMIN."
+                HttpStatus.FORBIDDEN,
+                "Không được phép tạo thêm tài khoản hệ thống (ROLE_ADMIN)."
             );
         }
-
-        String fullName = trimToNull(req.fullName());
-        if (fullName != null && fullName.length() > 120) {
+        if (role == null || !CREATABLE_ROLES.contains(role)) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Tên hiển thị không được vượt quá 120 ký tự."
+                HttpStatus.BAD_REQUEST,
+                "Vai trò tạo mới chỉ được là ROLE_CUSTOMER hoặc ROLE_SUPPLIER."
             );
         }
 
@@ -172,6 +172,14 @@ public class AccountService {
             if (accountRepository.existsByEmailIgnoreCase(email)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Email này đã được sử dụng.");
             }
+        }
+
+        String fullName = trimToNull(req.fullName());
+        if (fullName != null && fullName.length() > 120) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Tên hiển thị không được vượt quá 120 ký tự."
+            );
         }
 
         if (accountRepository.existsByUsername(username)) {
@@ -204,21 +212,19 @@ public class AccountService {
                 ));
 
         if (!enabled) {
-            if (currentAdminUsername != null && currentAdminUsername.equals(target.getUsername())) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Bạn không thể tự khóa tài khoản đang đăng nhập."
-                );
-            }
-            if ("ROLE_ADMIN".equals(target.getRole())
-                    && target.isEnabled()
-                    && accountRepository.countByRoleAndEnabledTrue("ROLE_ADMIN") <= 1) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Không thể khóa tài khoản quản trị viên cuối cùng đang hoạt động."
-                );
-            }
-        }
+    if ("ROLE_ADMIN".equals(target.getRole())) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Không thể khóa tài khoản hệ thống."
+        );
+    }
+    if (currentAdminUsername != null && currentAdminUsername.equals(target.getUsername())) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Bạn không thể tự khóa tài khoản đang đăng nhập."
+        );
+    }
+}
 
         target.setEnabled(enabled);
         return AccountProfileDTO.from(accountRepository.save(target));
