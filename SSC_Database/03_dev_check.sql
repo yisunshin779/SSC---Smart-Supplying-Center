@@ -114,3 +114,19 @@ SELECT id, username, full_name, role, email, enabled, created_at
 FROM dbo.Accounts
 ORDER BY id;
 GO
+
+USE ssc_database;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+IF COL_LENGTH('dbo.Accounts', 'email_verified') IS NULL
+    ALTER TABLE dbo.Accounts
+        ADD email_verified BIT NOT NULL
+            CONSTRAINT DF_Accounts_EmailVerified DEFAULT 1;
+GO
+
+SELECT id, username, role, email, enabled, email_verified
+FROM dbo.Accounts
+ORDER BY id;
+GO

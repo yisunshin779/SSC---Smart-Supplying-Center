@@ -9,15 +9,19 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- 1. Bảng tài khoản (khớp Account.java)
+-- 1. Bảng tài khoản (khớp Account.java — Giai đoạn 1 & 2)
 IF OBJECT_ID('dbo.Accounts', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Accounts (
-        id       INT IDENTITY(1,1) PRIMARY KEY,
-        username NVARCHAR(50)  NOT NULL,
-        password NVARCHAR(255) NOT NULL,
-        role     VARCHAR(20)   NOT NULL,
-        email    NVARCHAR(255) NULL,
+        id             INT IDENTITY(1,1) PRIMARY KEY,
+        username       NVARCHAR(50)  NOT NULL,
+        password       NVARCHAR(255) NOT NULL,
+        role           VARCHAR(20)   NOT NULL,
+        email          NVARCHAR(255) NULL,
+        full_name      NVARCHAR(120) NULL,
+        enabled        BIT           NOT NULL CONSTRAINT DF_Accounts_Enabled DEFAULT 1,
+        email_verified BIT           NOT NULL CONSTRAINT DF_Accounts_EmailVerified DEFAULT 1,
+        created_at     DATETIME2     NOT NULL CONSTRAINT DF_Accounts_CreatedAt DEFAULT GETDATE(),
         CONSTRAINT UQ_Accounts_Username UNIQUE (username),
         CONSTRAINT CK_Accounts_Role CHECK (role IN ('ROLE_CUSTOMER', 'ROLE_ADMIN', 'ROLE_SUPPLIER'))
     );
@@ -31,6 +35,14 @@ IF NOT EXISTS (
     CREATE UNIQUE INDEX ux_accounts_email_not_null
     ON dbo.Accounts (email)
     WHERE email IS NOT NULL;
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'ux_accounts_single_admin' AND object_id = OBJECT_ID('dbo.Accounts')
+)
+    CREATE UNIQUE INDEX ux_accounts_single_admin
+    ON dbo.Accounts (role)
+    WHERE role = 'ROLE_ADMIN';
 GO
 
 -- 2. Mẫu thiết bị chuẩn trên sàn (dùng chung cho nhiều xưởng)
@@ -118,10 +130,6 @@ BEGIN
 END
 GO
 
-USE ssc_database;
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = 'IX_OrderItems_OrderId' AND object_id = OBJECT_ID('dbo.Order_Items')
@@ -133,24 +141,4 @@ IF NOT EXISTS (
     WHERE name = 'IX_OrderItems_SkuId' AND object_id = OBJECT_ID('dbo.Order_Items')
 )
     CREATE INDEX IX_OrderItems_SkuId ON dbo.Order_Items(SKU_ID);
-GO
-
-USE ssc_database;
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
-
--- Kiểm tra trước: đảm bảo hiện chỉ có đúng 1 tài khoản ROLE_ADMIN
-SELECT id, username, role, email
-FROM dbo.Accounts
-WHERE role = 'ROLE_ADMIN';
-GO
-
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE name = 'ux_accounts_single_admin' AND object_id = OBJECT_ID('dbo.Accounts')
-)
-    CREATE UNIQUE INDEX ux_accounts_single_admin
-    ON dbo.Accounts (role)
-    WHERE role = 'ROLE_ADMIN';
 GO
