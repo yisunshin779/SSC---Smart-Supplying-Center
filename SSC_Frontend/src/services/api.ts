@@ -13,13 +13,17 @@ import type {
   SupplierSkuUpdateDTO,
 } from "../types/ssc";
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:8080/api"
+).replace(/\/+$/, "");
+
 const api = axios.create({
-  baseURL: "http://localhost:8080/api",
+  baseURL: API_BASE_URL,
 });
 
-const API_ORIGIN = (api.defaults.baseURL ?? "").replace(/\/api\/?$/, "");
+const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, "");
 
-// /images/... lấy từ public của Frontend; /uploads/... trỏ về Backend origin (dev) hoặc cùng origin (Nginx)
+// /images/... lấy từ public của Frontend; /uploads/... trỏ về Backend origin (dev/Vercel) hoặc cùng origin (Caddy/Nginx)
 export const resolveProductImageUrl = (imageUrl?: string | null): string | null => {
   if (!imageUrl || !imageUrl.trim()) return null;
   const trimmed = imageUrl.trim();
