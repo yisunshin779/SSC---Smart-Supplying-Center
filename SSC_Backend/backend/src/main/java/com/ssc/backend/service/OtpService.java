@@ -10,6 +10,8 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
@@ -35,6 +37,8 @@ public class OtpService {
 
     private final StringRedisTemplate redisTemplate;
     private final EmailService emailService;
+
+    private static final Logger log = LoggerFactory.getLogger(OtpService.class);
 
     public OtpService(StringRedisTemplate redisTemplate, EmailService emailService) {
         this.redisTemplate = redisTemplate;
@@ -89,14 +93,15 @@ public class OtpService {
                     purpose
             );
         } catch (MailException ex) {
-            // Dọn sạch key nếu gửi mail lỗi để người dùng không bị khóa 60s oan
-            redisTemplate.delete(otpKey);
-            redisTemplate.delete(attemptsKey);
-            redisTemplate.delete(cooldownKey);
-            throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "Hệ thống gửi email tạm thời gián đoạn. Vui lòng kiểm tra cấu hình SMTP hoặc thử lại sau."
-            );
+            log.error("Gui email OTP that bai toi {} (purpose={}): {}", normalizedEmail, purpose, ex.getMessage(), ex);
+    // Dọn sạch key nếu gửi mail lỗi để người dùng không bị khóa 60s oan
+    redisTemplate.delete(otpKey);
+    redisTemplate.delete(attemptsKey);
+    redisTemplate.delete(cooldownKey);
+    throw new ResponseStatusException(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            "Hệ thống gửi email tạm thời gián đoạn. Vui lòng thử lại sau."
+    );
         }
     }
 
