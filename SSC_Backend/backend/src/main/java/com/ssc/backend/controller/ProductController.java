@@ -30,7 +30,7 @@ public class ProductController {
         return ResponseEntity.ok(productService.filterProducts(cached, q, category));
     }
 
-    @GetMapping("/categories")
+    @GetMapping("/products/categories")
     public ResponseEntity<List<String>> getCategories() {
         List<String> categories = productService.getAllProducts().stream()
                 .map(ProductTemplate::getCategory)
