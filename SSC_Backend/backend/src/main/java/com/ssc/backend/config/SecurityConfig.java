@@ -48,7 +48,11 @@ public class SecurityConfig {
                         "/api/auth/verify-reset-otp",
                         "/api/auth/reset-password"
                 ).permitAll()
-                .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
+                .requestMatchers(
+            HttpMethod.GET,
+            "/api/products", "/api/products/**",
+            "/api/categories", "/api/categories/**"
+        ).permitAll()
                 .requestMatchers("/error").permitAll()
 
                 // 2. Danh mục sản phẩm & lọc (đọc công khai; ghi chỉ Hệ thống)
